@@ -8,17 +8,18 @@ Cai dat tren 10.192.1.4:
     pip3 install --user pyserial        (hoac: sudo apt install python3-serial)
     sudo usermod -aG dialout $USER      (roi dang xuat, dang nhap lai - de duoc dung cong USB)
 
-Lenh tay (thu nghiem):
-    python3 hut.py on                   # hut
-    python3 hut.py off                  # nha (+ thoi nha neu co van thoi)
-    python3 hut.py state                # doc cong tac chan khong
+Lenh tay (thu nghiem), mac dinh tay phai:
+    python3 hut.py on                   # tay phai hut
+    python3 hut.py on --side left       # tay trai hut
+    python3 hut.py off --side both      # ca 2 tay nha (+ thoi nha neu co van thoi)
+    python3 hut.py state --side both    # doc cong tac chan khong 2 tay
     python3 hut.py --dry-run on         # khong can Arduino, chi in ra
 
 Cau noi tay cam VR -> dau hut (che do Teleop):
     source /opt/ros/foxy/setup.bash
-    python3 hut.py bridge --side right            # boc co phai = hut
-    python3 hut.py bridge --side right --dry-run  # thu truoc, chua can Arduino
-    python3 hut.py watch --side right             # chi xem gia tri co, de chon nguong
+    python3 hut.py bridge                         # ca 2 tay: boc co trai/phai = hut trai/phai
+    python3 hut.py bridge --side right            # chi tay phai
+    python3 hut.py watch --side left              # chi xem gia tri co, de chon nguong
 """
 
 import argparse
@@ -26,11 +27,17 @@ import sys
 import time
 
 DEFAULT_PORT = "/dev/ttyUSB0"
+SIDE_CODE = {"right": "R", "left": "L"}
+SIDE_VN = {"right": "PHAI", "left": "TRAI"}
+
+
+def sides_of(side):
+    return ["left", "right"] if side == "both" else [side]
 
 
 # ---------------------------------------------------------------- dau ra (Arduino)
 class Valve:
-    """Gui lenh 1 ky tu toi Arduino: H = hut, N = nha, ? = hoi trang thai."""
+    """Gui lenh toi Arduino: H/N/? + R (phai) hoac L (trai)."""
 
     def __init__(self, port, baud, dry_run=False):
         self.dry_run = dry_run
@@ -51,22 +58,22 @@ class Valve:
         time.sleep(2.0)  # Arduino tu reset khi mo cong serial
         self.ser.reset_input_buffer()
 
-    def _send(self, ch):
+    def _send(self, cmd):
         if self.dry_run:
-            print(f"[dry-run] gui '{ch}'")
+            print(f"[dry-run] gui '{cmd}'")
             return "OK"
-        self.ser.write(ch.encode() + b"\n")
+        self.ser.write(cmd.encode() + b"\n")
         return self.ser.readline().decode(errors="replace").strip()
 
-    def on(self):
-        return self._send("H")
+    def on(self, side="right"):
+        return self._send("H" + SIDE_CODE[side])
 
-    def off(self):
-        return self._send("N")
+    def off(self, side="right"):
+        return self._send("N" + SIDE_CODE[side])
 
-    def state(self):
+    def state(self, side="right"):
         """Tra ve True/False neu doc duoc cong tac chan khong, None neu khong ro."""
-        reply = self._send("?")
+        reply = self._send("?" + SIDE_CODE[side])
         if reply.startswith("VAC 1"):
             return True
         if reply.startswith("VAC 0"):
@@ -107,7 +114,8 @@ class Trigger:
 
 
 # ---------------------------------------------------------------- ROS 2
-def ros_loop(side, on_msg, timeout_warn=1.0):
+def ros_loop(sides, on_msg, timeout_warn=1.0):
+    """Goi on_msg(side, value) cho moi tay trong 'sides' moi khi co /gripper_command."""
     try:
         import rclpy
         from rclpy.node import Node
@@ -115,7 +123,7 @@ def ros_loop(side, on_msg, timeout_warn=1.0):
     except ImportError:
         sys.exit("Chua nap ROS 2. Chay: source /opt/ros/foxy/setup.bash")
 
-    name = f"{side}_gripper"
+    names = {f"{s}_gripper": s for s in sides}
 
     class Listener(Node):
         def __init__(self):
@@ -126,11 +134,11 @@ def ros_loop(side, on_msg, timeout_warn=1.0):
             self.create_timer(0.5, self.check)
 
         def cb(self, msg):
-            if name not in msg.name:
-                return
             self.last = time.time()
             self.warned = False
-            on_msg(float(msg.position[msg.name.index(name)]))
+            for i, n in enumerate(msg.name):
+                if n in names and i < len(msg.position):
+                    on_msg(names[n], float(msg.position[i]))
 
         def check(self):
             if time.time() - self.last > timeout_warn and not self.warned:
@@ -140,7 +148,7 @@ def ros_loop(side, on_msg, timeout_warn=1.0):
 
     rclpy.init()
     node = Listener()
-    print(f"Dang nghe /gripper_command ({name}). Ctrl+C de dung.")
+    print(f"Dang nghe /gripper_command ({', '.join(names)}). Ctrl+C de dung.")
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:
@@ -154,52 +162,62 @@ def ros_loop(side, on_msg, timeout_warn=1.0):
 def cmd_manual(args):
     v = Valve(args.port, args.baud, args.dry_run)
     try:
-        if args.cmd == "on":
-            print("Hut:", v.on())
-        elif args.cmd == "off":
-            print("Nha:", v.off())
-        else:
-            s = v.state()
-            print({True: "DA HUT CHAC (co chan khong)", False: "KHONG co chan khong",
-                   None: "Khong doc duoc cong tac"}[s])
+        for side in sides_of(args.side):
+            if args.cmd == "on":
+                print(f"Tay {SIDE_VN[side]} hut:", v.on(side))
+            elif args.cmd == "off":
+                print(f"Tay {SIDE_VN[side]} nha:", v.off(side))
+            else:
+                s = v.state(side)
+                print(f"Tay {SIDE_VN[side]}:", {True: "DA HUT CHAC (co chan khong)",
+                                                 False: "KHONG co chan khong",
+                                                 None: "Khong doc duoc cong tac"}[s])
     finally:
         v.close()
 
 
 def cmd_bridge(args):
     v = Valve(args.port, args.baud, args.dry_run)
-    trig = Trigger(args.on_below, args.off_above, args.invert)
-    print(f"Hut khi co < {args.on_below}, nha khi co > {args.off_above}"
+    sides = sides_of(args.side)
+    trigs = {s: Trigger(args.on_below, args.off_above, args.invert) for s in sides}
+    print(f"Tay: {', '.join(SIDE_VN[s] for s in sides)}. "
+          f"Hut khi co < {args.on_below}, nha khi co > {args.off_above}"
           + (" (dao nguoc)" if args.invert else ""))
 
-    def on_msg(value):
-        change = trig.update(value)
+    def on_msg(side, value):
+        change = trigs[side].update(value)
         if change is True:
-            print(f"co={value:5.1f} -> HUT  {v.on()}")
+            print(f"{SIDE_VN[side]:4s} co={value:5.1f} -> HUT  {v.on(side)}")
         elif change is False:
-            print(f"co={value:5.1f} -> NHA  {v.off()}")
+            print(f"{SIDE_VN[side]:4s} co={value:5.1f} -> NHA  {v.off(side)}")
 
     try:
-        ros_loop(args.side, on_msg)
+        ros_loop(sides, on_msg)
     finally:
         if args.release_on_exit:
             print("Thoat: nha dau hut")
-            v.off()
+            for s in sides:
+                v.off(s)
         else:
             print("Thoat: GIU NGUYEN trang thai van (dung --release-on-exit neu muon tu nha)")
         v.close()
 
 
 def cmd_watch(args):
-    stats = {"min": None, "max": None}
+    sides = sides_of(args.side)
+    stats = {s: {"now": None, "min": None, "max": None} for s in sides}
 
-    def on_msg(value):
-        stats["min"] = value if stats["min"] is None else min(stats["min"], value)
-        stats["max"] = value if stats["max"] is None else max(stats["max"], value)
-        print(f"\rco={value:6.1f}   nho nhat={stats['min']:6.1f}   lon nhat={stats['max']:6.1f}   ",
-              end="", flush=True)
+    def on_msg(side, value):
+        st = stats[side]
+        st["now"] = value
+        st["min"] = value if st["min"] is None else min(st["min"], value)
+        st["max"] = value if st["max"] is None else max(st["max"], value)
+        line = "   ".join(
+            f"{SIDE_VN[x]}: co={stats[x]['now']:5.1f} min={stats[x]['min']:5.1f} max={stats[x]['max']:5.1f}"
+            for x in sides if stats[x]["now"] is not None)
+        print("\r" + line + "   ", end="", flush=True)
 
-    ros_loop(args.side, on_msg)
+    ros_loop(sides, on_msg)
     print()
 
 
@@ -210,14 +228,16 @@ def main():
     p.add_argument("--dry-run", action="store_true", help="khong can Arduino, chi in lenh")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("on", help="hut")
-    sub.add_parser("off", help="nha")
-    sub.add_parser("state", help="doc cong tac chan khong")
+    for name, h in (("on", "hut"), ("off", "nha"), ("state", "doc cong tac chan khong")):
+        sp = sub.add_parser(name, help=h)
+        sp.add_argument("--side", choices=["left", "right", "both"], default="right",
+                        help="tay nao (mac dinh: right)")
 
     b = sub.add_parser("bridge", help="tay cam VR dieu khien dau hut")
     w = sub.add_parser("watch", help="xem gia tri co de chon nguong")
     for sp in (b, w):
-        sp.add_argument("--side", choices=["left", "right"], default="right")
+        sp.add_argument("--side", choices=["left", "right", "both"], default="both",
+                        help="tay nao (mac dinh: both = ca 2 tay)")
     b.add_argument("--on-below", type=float, default=40.0, help="hut khi co duoi gia tri nay (mac dinh 40)")
     b.add_argument("--off-above", type=float, default=60.0, help="nha khi co tren gia tri nay (mac dinh 60)")
     b.add_argument("--invert", action="store_true", help="dao chieu neu boc co lam gia tri TANG")
