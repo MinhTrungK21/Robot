@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Hướng dẫn hiệu chỉnh robot TRON 2</title>
+<style>
+  body { font-family: "Times New Roman", serif; font-size: 13pt; line-height: 1.45; max-width: 900px; margin: 30px auto; color: #000; }
+  h1 { font-size: 20pt; text-align: center; color: #1f3864; }
+  h2 { font-size: 16pt; color: #1f3864; border-bottom: 2px solid #1f3864; padding-bottom: 3px; margin-top: 28px; }
+  h3 { font-size: 14pt; color: #2e5597; margin-top: 18px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 14px; }
+  th, td { border: 1px solid #555; padding: 5px 8px; vertical-align: top; text-align: left; }
+  th { background: #d9e2f3; }
+  .warn { border: 1px solid #c00000; background: #fde9e9; padding: 8px 12px; margin: 10px 0; }
+  .note { border: 1px solid #bf8f00; background: #fff2cc; padding: 8px 12px; margin: 10px 0; }
+  .key { font-family: Consolas, monospace; font-weight: bold; background: #eee; padding: 0 4px; }
+  code { font-family: Consolas, monospace; background: #eee; padding: 0 3px; }
+</style>
+</head>
+<body>
+
+<h1>HƯỚNG DẪN HIỆU CHỈNH ROBOT TRON 2</h1>
+<p style="text-align:center"><i>Bổ sung cho Tài liệu vận hành TRON 2 — thay thế mục 10.2</i></p>
+
+<h2>10.2 HIỆU CHỈNH ROBOT</h2>
+<p>TRON 2 có 4 loại hiệu chỉnh. Người vận hành thường chỉ cần làm loại A và B.</p>
+<table>
+  <tr><th>Loại</th><th>Khi nào làm</th><th>Ai làm</th></tr>
+  <tr><td><b>A. Hiệu chuẩn điểm 0</b> các khớp</td><td>Sau khi nâng cấp firmware; sau va đập mạnh; khi tay/chân bị lệch</td><td>Người vận hành</td></tr>
+  <tr><td><b>B. Chỉnh góc đầu (camera đầu)</b></td><td>Trước khi thu dữ liệu, trước khi chạy mô hình AI</td><td>Người vận hành</td></tr>
+  <tr><td><b>C. Kiểm tra camera cổ tay</b></td><td>Sau khi tháo lắp, thay camera</td><td>Người vận hành / người phụ trách</td></tr>
+  <tr><td><b>D. Khai báo tải ở đầu tay</b></td><td>Khi thay kẹp, gắn dụng cụ khác lên tay</td><td>Kỹ sư (qua lập trình)</td></tr>
+</table>
+
+<h3>A. Hiệu chuẩn điểm 0 (Zero Calibration)</h3>
+<p><b>Là gì:</b> robot tự xác định lại "vị trí gốc" của từng khớp. Nếu vị trí gốc bị sai, robot tưởng tay đang thẳng nhưng thực tế tay đang lệch, mọi chuyển động sau đó đều lệch theo.</p>
+
+<p><b>Chỉ làm khi:</b></p>
+<ul>
+  <li>Vừa <b>nâng cấp firmware</b> main controller.</li>
+  <li>Robot bị <b>va đập mạnh</b> (rơi, đổ, va vào vật cứng).</li>
+  <li>Thấy dấu hiệu lệch, ví dụ: 2 tay buông thõng mà không thẳng, không đều hai bên; tay đi lệch khỏi chỗ cần tới; robot chân đứng hoặc đi bị nghiêng lệch một bên.</li>
+</ul>
+<div class="note">Không cần hiệu chuẩn mỗi lần bật máy. Làm khi không cần thiết không có lợi gì.</div>
+
+<p><b>Chuẩn bị:</b></p>
+<ul>
+  <li>Robot đã bật, khởi động xong (đèn hết nhấp nháy trắng).</li>
+  <li>Xung quanh trống 1 m. Không ai chạm vào robot trong lúc hiệu chuẩn.</li>
+  <li>Bản xe di động: nâng giá lên <b>vị trí cao nhất</b> trước (giữ Grip phải + gạt cần phải lên trên tay cầm VR, hoặc nút nâng trong LimX Studio).</li>
+  <li>Xem trước video hướng dẫn của hãng: https://oss.limxdynamics.com/uploads/material//TRON 2/video/12_zero_calibration_EN_output.mp4</li>
+</ul>
+
+<p><b>Cách 1 — bằng tay cầm có màn hình:</b></p>
+<ol>
+  <li>Bấm <span class="key">L1 + X</span> → robot về tư thế an toàn (robot 2 tay: 2 tay buông thõng; robot chân: ngồi, gập chân).</li>
+  <li>Kiểm tra góc dưới phải màn hình là <b>Idle</b>. Nếu chưa: bấm <span class="key">L1 + □</span>.</li>
+  <li>Bấm <span class="key">L1 + R1</span> → robot bắt đầu tự hiệu chuẩn. Không chạm vào robot.</li>
+  <li>Chờ robot làm xong. Robot 2 tay: 2 tay buông thõng tự nhiên.</li>
+  <li>Nhìn đèn robot:
+    <ul>
+      <li>Đèn trở về màu bình thường → <b>thành công</b>.</li>
+      <li>Đèn <b>đỏ</b> → <b>thất bại</b>, làm lại từ bước 1.</li>
+    </ul>
+  </li>
+  <li><b>Chờ khoảng 5 giây</b> cho robot cập nhật vị trí gốc mới rồi mới thao tác tiếp.</li>
+</ol>
+
+<p><b>Cách 2 — bằng trang web (robot 2 tay):</b></p>
+<ol>
+  <li>Mở http://10.192.1.2:8080 → <b>Robot Control</b>.</li>
+  <li>Bấm <b>Home</b> → 2 tay buông thõng, trạng thái hiện <code>ST_IDLE</code>.</li>
+  <li>Bấm <b>Zero Calibration</b>.</li>
+  <li>Xem đèn robot như bước 5 ở trên, chờ 5 giây.</li>
+</ol>
+
+<p><b>Kiểm tra lại sau khi hiệu chuẩn:</b></p>
+<ul>
+  <li>Robot 2 tay: bấm <span class="key">L1 + X</span>, nhìn 2 tay buông thõng có thẳng và đều hai bên không. Vào Teleop, giữ <b>Grip trái + X</b> và <b>Grip phải + A</b>: 2 tay phải về tư thế khuỷu gập 90°, cẳng tay nằm ngang, đối xứng hai bên.</li>
+  <li>Robot chân: cho robot đứng dậy và đi thử chậm (có dây treo an toàn), xem robot có đứng thẳng, đi thẳng không.</li>
+  <li>Vẫn lệch sau 2–3 lần hiệu chuẩn → ngừng dùng, báo người phụ trách liên hệ hãng.</li>
+</ul>
+
+<div class="warn">Đèn đỏ liên tục sau nhiều lần thử: tắt robot, kiểm tra các đầu cắm ở tay/chân (vít có lỏng không, đầu nối có cắm hết không), bật lại và thử lại. Không được thì xuất log tại http://10.192.1.2:8090 gửi hãng.</div>
+
+<h3>B. Chỉnh góc đầu (camera đầu)</h3>
+<p><b>Là gì:</b> camera chính nằm trên đầu robot. Góc đầu phải <b>giống nhau</b> giữa lúc thu dữ liệu và lúc chạy mô hình AI, nếu không mô hình sẽ nhìn sai và gắp trượt.</p>
+<p><b>Giá trị chuẩn LimX dùng:</b> <b>pitch (cúi/ngẩng) = 1,04</b>; <b>yaw (quay trái/phải) = 0</b>. Giới hạn: pitch từ −0,78 đến 1,04; yaw từ −1,57 đến 1,57.</p>
+<ol>
+  <li>Làm <b>trước khi</b> chuyển robot sang chế độ Teleop.</li>
+  <li>Mở phần mềm <b>LimX Studio</b> trên máy tính đã kết nối robot.</li>
+  <li>Chọn mục <b>Robot settings (机器人设置)</b> ở menu trái → khung <b>Camera angle (摄像头角度设置)</b>.</li>
+  <li>Nhập <b>yaw = 0</b>, <b>pitch = 1.04</b> → bấm <b>Confirm (确认)</b>.</li>
+  <li>Xem hình camera ngay trên LimX Studio, hoặc trang <b>Overview</b> tại https://10.192.1.4/: phải thấy toàn bộ mặt bàn làm việc và 2 kẹp của robot.</li>
+  <li>Nếu đang bật <b>Head Follow</b> trong app kính VR thì đầu sẽ quay theo kính. Muốn giữ góc cố định khi thu dữ liệu thì <b>tắt Head Follow</b>.</li>
+</ol>
+<div class="note">Khi chuyển sang chế độ Teleop, robot cũng tự đưa đầu về pitch = 1,04, yaw = 0. Trong Teleop có thể đưa đầu về thẳng bằng cách giữ <b>Grip cả 2 tay cầm VR + X + A</b>.</div>
+
+<h3>C. Kiểm tra camera cổ tay</h3>
+<ol>
+  <li>Mở https://10.192.1.4/ → trang <b>Overview</b>.</li>
+  <li>Đưa tay <b>trái</b> robot tới gần một vật dễ nhận ra → hình phải hiện ở ô camera <b>trái</b>. Làm tương tự với tay phải.</li>
+  <li>Nếu hình trái/phải <b>bị tráo</b>: đổi chỗ 2 camera (hoặc 2 dây cáp camera) cho đúng bên.</li>
+  <li>Số seri camera đã được cài từ nhà máy, không cần cài lại. Nếu <b>thay camera mới</b> hoặc dùng camera khác, cần cài lại số seri theo tài liệu "Camera serial number configuration" của hãng — báo người phụ trách.</li>
+</ol>
+
+<h3>D. Khai báo tải ở đầu tay (dành cho kỹ sư)</h3>
+<p>Khi gắn kẹp khác, bàn tay robot hoặc dụng cụ lên tay, robot cần biết khối lượng của vật gắn thêm để điều khiển lực chính xác (đặc biệt ở chế độ tay mềm / compliance). Việc này làm qua lập trình (WebSocket <code>ws://10.192.1.2:5000</code>, chế độ High-Level Dev):</p>
+<table>
+  <tr><th>Lệnh</th><th>Chức năng</th></tr>
+  <tr><td><code>request_fit_payload_param</code>, <code>"arm": 0</code> (trái) / <code>1</code> (phải)</td><td>Robot <b>tự đo</b> tải của 1 tay</td></tr>
+  <tr><td><code>request_set_payload_param</code>, <code>"data": [khối lượng kg, mcx, mcy, mcz]</code></td><td>Nhập tải bằng tay nếu đã biết thông số</td></tr>
+  <tr><td><code>request_get_payload_param</code></td><td>Xem tải đang khai báo của 2 tay</td></tr>
+</table>
+<p>Chi tiết xem tài liệu <i>TRON 2 SDK Development Guide</i>, mục 3.6.9.</p>
+
+</body>
+</html>
