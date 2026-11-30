@@ -80,13 +80,30 @@ def gripper_cmd(robot, side, opening, speed, force):
     print(("OK" if ok else "LOI") + f": {side} -> mo {opening}%  (toc do {speed}, luc {force})"
           + ("" if ok else f"  [{resp}]"))
     if not ok:
-        print("  Goi y: robot phai o che do High-Level Dev (den xanh lo); fail_motor = loi motor kep.")
+        explain(resp.get("result"))
+
+
+ERRORS = {
+    "fail_is_not_develop_mode": (
+        "Robot chua o che do High-Level Dev.\n"
+        "  Tay cam co man hinh: L1 + X (neu tay dang gio) -> L1 + [] (Idle) -> R1 + > den 'High-Level Dev' (den xanh lo).\n"
+        "  Hoac web http://10.192.1.2:8080 -> Robot Control -> Idle Mode -> Developer."
+    ),
+    "fail_motor": "Loi motor kep. Kiem tra day cap kep, tat bat lai robot.",
+    "fail_invalid_request": "Robot khong hieu lenh (sai dinh dang).",
+    "timeout": "Robot khong tra loi. Kiem tra ket noi mang.",
+}
+
+
+def explain(code):
+    print("  -> " + ERRORS.get(code, f"Ma loi '{code}'. Xem TRON 2 SDK Development Guide."))
 
 
 def gripper_state(robot):
     d = robot.request("request_get_limx_2fclaw_state", {})
     if d.get("result") != "success":
         print(f"LOI: {d}")
+        explain(d.get("result"))
         return
     for s in ("left", "right"):
         print(f"{s:5s}: mo {d.get(s + '_opening')}%  toc do {d.get(s + '_speed')}  luc {d.get(s + '_force')}")
