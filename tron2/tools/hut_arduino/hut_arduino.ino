@@ -74,6 +74,10 @@ void setup() {
   if (PIN_LED >= 0) pinMode(PIN_LED, OUTPUT);
   led(false);
   Serial.begin(115200);
+  delay(500);
+  // Thay dong nay trong Serial Monitor = code dang chay va Serial da thong qua cong USB.
+  // ESP32-S3: neu KHONG thay -> Tools > USB CDC On Boot > Enabled roi nap lai.
+  Serial.println("HUT san sang. Lenh: H = hut, N = nha, ? = trang thai");
 }
 
 void loop() {
