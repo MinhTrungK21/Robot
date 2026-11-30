@@ -4,8 +4,8 @@
 // ESP32 tu bat/tat chan RA roi doc lai o chan VAO -> neu khop thi chan RA hoat dong dung.
 //
 // NOI DAY (dung day cam jumper):
-//   GPIO 4 (relay van hut)   ----day---->  GPIO 7
-//   GPIO 5 (relay van thoi)  ----day---->  GPIO 8
+//   GPIO 40 (relay van hut)  ----day---->  GPIO 7
+//   GPIO 41 (relay van thoi) ----day---->  GPIO 8
 //   GPIO 6 (cong tac chan khong): de trong, roi cham vao GND de thu
 //
 // Arduino IDE: Board = ESP32S3 Dev Module, USB CDC On Boot = Enabled
@@ -13,8 +13,8 @@
 
 struct Cap { int ra; int vao; const char* ten; };
 Cap caps[] = {
-  {4, 7, "GPIO 4 (relay van hut)  -> GPIO 7"},
-  {5, 8, "GPIO 5 (relay van thoi) -> GPIO 8"},
+  {40, 7, "GPIO 40 (relay van hut)  -> GPIO 7"},
+  {41, 8, "GPIO 41 (relay van thoi) -> GPIO 8"},
 };
 const int SO_CAP = sizeof(caps) / sizeof(caps[0]);
 const int PIN_SW = 6;

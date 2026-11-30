@@ -7,8 +7,8 @@
 // Chay duoc tren Arduino Uno/Nano va ESP32 (Arduino IDE tu chon chan theo board).
 //
 // Dau noi:                         Arduino Uno/Nano    ESP32      ESP32-S3
-//   PIN_VAC  -> IN relay 1 (van hut)      D7            GPIO 26    GPIO 4
-//   PIN_BLOW -> IN relay 2 (van thoi)     D8            GPIO 27    GPIO 5
+//   PIN_VAC  -> IN relay 1 (van hut)      D7            GPIO 26    GPIO 40
+//   PIN_BLOW -> IN relay 2 (van thoi)     D8            GPIO 27    GPIO 41
 //   PIN_SW   -> cong tac chan khong       D2            GPIO 25    GPIO 6   (dau kia cua cong tac noi GND)
 //   PIN_LED  -> den bao tren board        D13           GPIO 2     GPIO 46
 // Van 24 V la cuon cam: dung module relay co diode, hoac MOSFET + diode bao ve.
@@ -18,10 +18,11 @@
 // ESP32:    tranh GPIO 0, 2, 5, 12, 15 (strapping) va 34-39 (chi vao).
 // ESP32-S3: KHONG co GPIO 22-25; GPIO 26-32 noi flash/PSRAM -> KHONG dung.
 //           Tranh GPIO 0, 3, 45, 46 (strapping) cho relay; GPIO 19, 20 la USB.
+//           GPIO 40, 41 la chan JTAG (MTDO/MTDI): dung lam GPIO binh thuong khi khong go loi bang JTAG ngoai.
 
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
-const int PIN_VAC  = 4;
-const int PIN_BLOW = 5;
+const int PIN_VAC  = 40;
+const int PIN_BLOW = 41;
 const int PIN_SW   = 6;
 #elif defined(ESP32)
 const int PIN_VAC  = 26;
