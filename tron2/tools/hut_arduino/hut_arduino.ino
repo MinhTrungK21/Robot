@@ -34,11 +34,25 @@ const unsigned long BLOW_MS = 300;    // thoi gian thoi nha (ms)
 // Doi thanh so ms (vd 5000) neu muon tu nha khi mat lenh.
 const unsigned long WATCHDOG_MS = 0;
 
+// Den LED tren board: SANG khi dang hut, nhay khi thoi nha -> kiem tra duoc khi chua co relay.
+// ESP32 DevKit thuong co LED o GPIO 2. Dat -1 de tat tinh nang nay.
+// Board co LED sang khi muc THAP (vd ESP32-C3 SuperMini, GPIO 8): doi LED_ACTIVE_LOW = true.
+#if defined(ESP32)
+const int  PIN_LED = 2;
+#else
+const int  PIN_LED = 13;   // Arduino Uno/Nano
+#endif
+const bool LED_ACTIVE_LOW = false;
+
 unsigned long lastCmd = 0;
 bool vacOn = false;
 
 void relay(int pin, bool on) {
   digitalWrite(pin, (on ^ RELAY_ACTIVE_LOW) ? HIGH : LOW);
+}
+
+void led(bool on) {
+  if (PIN_LED >= 0) digitalWrite(PIN_LED, (on ^ LED_ACTIVE_LOW) ? HIGH : LOW);
 }
 
 void setup() {
@@ -47,6 +61,8 @@ void setup() {
   pinMode(PIN_SW, INPUT_PULLUP);
   relay(PIN_VAC, false);
   relay(PIN_BLOW, false);
+  if (PIN_LED >= 0) pinMode(PIN_LED, OUTPUT);
+  led(false);
   Serial.begin(115200);
 }
 
@@ -59,13 +75,15 @@ void loop() {
       relay(PIN_BLOW, false);
       relay(PIN_VAC, true);
       vacOn = true;
+      led(true);
       Serial.println("OK HUT");
     } else if (c == 'N') {
       relay(PIN_VAC, false);
       vacOn = false;
+      led(false);
       if (HAS_BLOW_VALVE) {
         relay(PIN_BLOW, true);
-        delay(BLOW_MS);
+        for (int i = 0; i < 3; i++) { led(true); delay(BLOW_MS / 6); led(false); delay(BLOW_MS / 6); }
         relay(PIN_BLOW, false);
       }
       Serial.println("OK NHA");
@@ -79,5 +97,6 @@ void loop() {
   if (WATCHDOG_MS > 0 && vacOn && millis() - lastCmd > WATCHDOG_MS) {
     relay(PIN_VAC, false);
     vacOn = false;
+    led(false);
   }
 }
