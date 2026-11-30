@@ -6,17 +6,24 @@
 //
 // Chay duoc tren Arduino Uno/Nano va ESP32 (Arduino IDE tu chon chan theo board).
 //
-// Dau noi:                         Arduino Uno/Nano    ESP32
-//   PIN_VAC  -> IN relay 1 (van hut)      D7            GPIO 26
-//   PIN_BLOW -> IN relay 2 (van thoi)     D8            GPIO 27
-//   PIN_SW   -> cong tac chan khong       D2            GPIO 25   (dau kia cua cong tac noi GND)
+// Dau noi:                         Arduino Uno/Nano    ESP32      ESP32-S3
+//   PIN_VAC  -> IN relay 1 (van hut)      D7            GPIO 26    GPIO 4
+//   PIN_BLOW -> IN relay 2 (van thoi)     D8            GPIO 27    GPIO 5
+//   PIN_SW   -> cong tac chan khong       D2            GPIO 25    GPIO 6   (dau kia cua cong tac noi GND)
+//   PIN_LED  -> den bao tren board        D13           GPIO 2     GPIO 46
 // Van 24 V la cuon cam: dung module relay co diode, hoac MOSFET + diode bao ve.
 //
-// ESP32 dung muc logic 3,3 V: chon module relay kich duoc bang 3,3 V
+// ESP32 / ESP32-S3 dung muc logic 3,3 V: chon module relay kich duoc bang 3,3 V
 // (loai co opto + jumper JD-VCC, hoac module MOSFET logic-level). Relay 5V thuong co the khong an.
-// Tranh cac chan strapping cua ESP32 (GPIO 0, 2, 5, 12, 15) va chan chi-vao (GPIO 34-39).
+// ESP32:    tranh GPIO 0, 2, 5, 12, 15 (strapping) va 34-39 (chi vao).
+// ESP32-S3: KHONG co GPIO 22-25; GPIO 26-32 noi flash/PSRAM -> KHONG dung.
+//           Tranh GPIO 0, 3, 45, 46 (strapping) cho relay; GPIO 19, 20 la USB.
 
-#if defined(ESP32)
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+const int PIN_VAC  = 4;
+const int PIN_BLOW = 5;
+const int PIN_SW   = 6;
+#elif defined(ESP32)
 const int PIN_VAC  = 26;
 const int PIN_BLOW = 27;
 const int PIN_SW   = 25;
@@ -35,10 +42,12 @@ const unsigned long BLOW_MS = 300;    // thoi gian thoi nha (ms)
 const unsigned long WATCHDOG_MS = 0;
 
 // Den LED tren board: SANG khi dang hut, nhay khi thoi nha -> kiem tra duoc khi chua co relay.
-// ESP32 DevKit thuong co LED o GPIO 2. Dat -1 de tat tinh nang nay.
-// Board co LED sang khi muc THAP (vd ESP32-C3 SuperMini, GPIO 8): doi LED_ACTIVE_LOW = true.
-#if defined(ESP32)
-const int  PIN_LED = 2;
+// Dat PIN_LED = -1 de tat tinh nang nay.
+// Neu LED sang NGUOC (tat khi hut, sang khi nha): doi LED_ACTIVE_LOW = true.
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+const int  PIN_LED = 46;   // board ESP32-S3 dang dung co LED o GPIO 46
+#elif defined(ESP32)
+const int  PIN_LED = 2;    // ESP32 DevKit thuong co LED o GPIO 2
 #else
 const int  PIN_LED = 13;   // Arduino Uno/Nano
 #endif
