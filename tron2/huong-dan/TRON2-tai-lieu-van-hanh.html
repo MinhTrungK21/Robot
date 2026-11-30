@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Tài liệu vận hành robot TRON 2</title>
+<style>
+  body { font-family: "Times New Roman", serif; font-size: 13pt; line-height: 1.45; max-width: 900px; margin: 30px auto; color: #000; }
+  h1 { font-size: 22pt; text-align: center; color: #1f3864; margin-bottom: 4px; }
+  h2 { font-size: 16pt; color: #1f3864; border-bottom: 2px solid #1f3864; padding-bottom: 3px; margin-top: 30px; }
+  h3 { font-size: 14pt; color: #2e5597; margin-top: 18px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 14px; }
+  th, td { border: 1px solid #555; padding: 5px 8px; vertical-align: top; text-align: left; }
+  th { background: #d9e2f3; }
+  .center { text-align: center; }
+  .warn { border: 1px solid #c00000; background: #fde9e9; padding: 8px 12px; margin: 10px 0; }
+  .note { border: 1px solid #bf8f00; background: #fff2cc; padding: 8px 12px; margin: 10px 0; }
+  .key { font-family: Consolas, monospace; font-weight: bold; background: #eee; padding: 0 4px; }
+  code { font-family: Consolas, monospace; background: #eee; padding: 0 3px; }
+  .check td:first-child { width: 30px; text-align: center; }
+</style>
+</head>
+<body>
+
+<h1>TÀI LIỆU HƯỚNG DẪN VẬN HÀNH<br>ROBOT LIMX TRON 2</h1>
+<p class="center"><i>Dành cho người mới bắt đầu — đọc hết trước khi vận hành robot lần đầu</i></p>
+
+<table>
+  <tr><th style="width:30%">Đơn vị quản lý</th><td>ALTA</td></tr>
+  <tr><th>Phiên bản tài liệu</th><td>1.0 — ngày 30/11/2026</td></tr>
+  <tr><th>Firmware robot áp dụng</th><td>Main Controller V2.7</td></tr>
+  <tr><th>Nguồn tham khảo</th><td>TRON 2 User Manual (LimX Dynamics, https://www.limxdynamics.com/en/documents/852949782845591552), Charging Dock User Manual, SDK Development Guide</td></tr>
+  <tr><th>Người phụ trách robot</th><td>.................................................. (điền tên, số điện thoại)</td></tr>
+  <tr><th>Số seri (SN) robot</th><td>.................................................. (xem ở trang http://10.192.1.2:8080)</td></tr>
+  <tr><th>Tên Wi-Fi robot</th><td>TRON2A_..........._5G / _2.4G — mật khẩu: 12345678</td></tr>
+</table>
+
+<h2>MỤC LỤC</h2>
+<ol>
+  <li>Giới thiệu robot TRON 2</li>
+  <li>Quy định an toàn</li>
+  <li>Thiết bị đi kèm và các nút điều khiển</li>
+  <li>Pin và sạc</li>
+  <li>Khái niệm Chế độ và Trạng thái</li>
+  <li>Vận hành robot cấu hình 2 tay</li>
+  <li>Vận hành robot cấu hình chân</li>
+  <li>Điều khiển qua trang web</li>
+  <li>Kết nối mạng</li>
+  <li>Dừng khẩn cấp và hiệu chuẩn điểm 0</li>
+  <li>Bảo dưỡng và nâng cấp</li>
+  <li>Xử lý sự cố</li>
+  <li>Phụ lục: Checklist, thẻ tra cứu nhanh, giải thích thuật ngữ</li>
+</ol>
+
+<!-- ===================================================== -->
+<h2>1. GIỚI THIỆU ROBOT TRON 2</h2>
+
+<p>TRON 2 là robot nghiên cứu của hãng LimX Dynamics (Trung Quốc). Robot được thiết kế dạng <b>module</b>: cùng một thân robot có thể lắp <b>2 tay</b> hoặc <b>2 chân</b>. Robot tự nhận biết đang được lắp cấu hình nào, không cần cài đặt.</p>
+
+<table>
+  <tr><th>Cấu hình</th><th>Mô tả</th><th>Điều khiển bằng</th></tr>
+  <tr><td><b>2 tay (Dual-Arm)</b></td><td>Thân robot gắn trên giá cố định, có 2 tay 7 khớp, đầu xoay 2 khớp, kẹp ở cuối tay</td><td>Tay cầm có màn hình, kính VR, trang web</td></tr>
+  <tr><td><b>2 tay trên đế di động (Mobile Dual-Arm)</b></td><td>Như trên, gắn trên xe 4 bánh có giá nâng hạ</td><td>Như trên</td></tr>
+  <tr><td><b>Chân thường (Sole)</b></td><td>Đi bằng 2 bàn chân, đi được 4 hướng</td><td>Tay cầm có màn hình</td></tr>
+  <tr><td><b>Chân bánh xe (Wheeled-legs)</b></td><td>2 chân có bánh xe ở cuối, chạy nhanh hơn, leo cầu thang tốt hơn, tự vào đế sạc được</td><td>Tay cầm có màn hình</td></tr>
+</table>
+
+<h3>1.1 Thông số chính</h3>
+<table>
+  <tr><th>Hạng mục</th><th>Giá trị</th></tr>
+  <tr><td>Tải tối đa mỗi tay</td><td>5 kg (khi duỗi thẳng: 3 kg)</td></tr>
+  <tr><td>Kẹp tay</td><td>Lực kẹp tối đa 20 N, độ mở tối đa 85 mm</td></tr>
+  <tr><td>Tốc độ di chuyển</td><td>Chân thường 2–3 m/s; chân bánh xe 3–5 m/s</td></tr>
+  <tr><td>Dốc tối đa</td><td>Chân thường 15°; chân bánh xe 30°</td></tr>
+  <tr><td>Bậc thang tối đa</td><td>20 cm</td></tr>
+  <tr><td>Tải khi đi (cấu hình chân)</td><td>30 kg trên đất bằng; 20 kg khi leo cầu thang</td></tr>
+  <tr><td>Pin</td><td>46,8 V – 9 Ah, tháo rời được</td></tr>
+  <tr><td>Thời gian sạc pin</td><td>20% → 80%: khoảng 30 phút; 20% → 100%: khoảng 54 phút</td></tr>
+  <tr><td>Nhiệt độ hoạt động</td><td>−5 °C đến 40 °C</td></tr>
+</table>
+
+<!-- ===================================================== -->
+<h2>2. QUY ĐỊNH AN TOÀN</h2>
+
+<div class="warn"><b>BẮT BUỘC:</b> Người chưa được hướng dẫn không được tự vận hành robot. Lần đầu vận hành phải có người đã có kinh nghiệm đứng cạnh.</div>
+
+<ol>
+  <li><b>Khoảng cách:</b> luôn đứng cách robot <b>ít nhất 1 mét</b> khi robot đang hoạt động. Luôn nhìn thấy robot.</li>
+  <li><b>Khu vực hoạt động:</b> dọn sạch vật cản trong bán kính 1 m quanh robot. Không để trẻ em lại gần.</li>
+  <li><b>Không chạm vào khớp</b> ngay sau khi bật nguồn hoặc khi đang vận chuyển — có thể bị kẹp tay.</li>
+  <li><b>Không bỏ robot đang bật mà không có người trông.</b></li>
+  <li><b>Pin yếu:</b> khi có cảnh báo pin yếu (đèn đỏ nhấp nháy), dừng robot và sạc ngay.</li>
+  <li><b>Môi trường:</b> robot <b>không chống nước, không chống bụi</b>. Không dùng ngoài trời khi mưa, sương mù, giông. Tránh nơi ẩm, bụi, cát, nhiễu điện từ (đường điện cao thế, trạm phát sóng).</li>
+  <li><b>Cấu hình chân:</b> khi điều khiển lần đầu hoặc thử chương trình mới phải <b>móc dây treo an toàn</b> để robot không ngã.</li>
+  <li><b>Luôn biết cách dừng khẩn cấp</b> trước khi bật robot (xem mục 10).</li>
+  <li><b>Tắt máy đúng cách:</b> luôn đưa robot về tư thế an toàn bằng <span class="key">L1 + X</span> trước khi tắt nguồn. Tắt thẳng khi tay đang giơ hoặc robot đang đứng → khớp rơi tự do, robot có thể hỏng.</li>
+</ol>
+
+<div class="warn"><b>NGUY HIỂM VỀ ĐIỆN:</b> Tuyệt đối <b>không cắm dây nguồn 24 V vào cổng 48 V</b>. Trước khi bật, kiểm tra mọi đầu cắm đúng nhãn, đúng chiều, cắm chặt. Không chắc chắn thì <b>không bật</b>, báo người phụ trách.</div>
+
+<!-- ===================================================== -->
+<h2>3. THIẾT BỊ ĐI KÈM VÀ CÁC NÚT ĐIỀU KHIỂN</h2>
+
+<p>Có <b>2 loại tay cầm</b>, người mới hay nhầm:</p>
+<table>
+  <tr><th>Loại</th><th>Hình dạng</th><th>Dùng cho</th></tr>
+  <tr><td><b>Tay cầm có màn hình</b> (Remote Controller)</td><td>Giống tay cầm chơi game, có màn hình nhỏ ở giữa, 2 cần gạt</td><td>Đổi chế độ robot (mọi cấu hình); điều khiển robot chân đi lại</td></tr>
+  <tr><td><b>2 tay cầm VR</b> (PICO 4 Ultra)</td><td>2 tay cầm tròn rời nhau, đi kèm kính thực tế ảo</td><td>Điều khiển 2 tay robot (chỉ cấu hình 2 tay)</td></tr>
+</table>
+
+<h3>3.1 Tay cầm có màn hình</h3>
+<table>
+  <tr><th>Nút</th><th>Vị trí</th><th>Ghi chú</th></tr>
+  <tr><td>L1, L2, R1</td><td>Nút ở vai trên tay cầm</td><td>Luôn <b>giữ</b> cùng 1 nút khác để tạo lệnh</td></tr>
+  <tr><td>□ △ ○ X</td><td>4 nút bên phải</td><td></td></tr>
+  <tr><td>Phím mũi tên ▲ ▼ ◄ ►</td><td>Bên trái</td><td>Đổi chế độ, chỉnh chiều cao</td></tr>
+  <tr><td>Cần gạt trái, cần gạt phải (joystick)</td><td>Phía dưới</td><td>Có thể <b>ấn xuống</b> như nút bấm</td></tr>
+  <tr><td>Share</td><td>Góc trên trái</td><td>Đổi chế độ cầu thang (robot chân)</td></tr>
+  <tr><td>Power</td><td>Dưới màn hình</td><td>Bật/tắt tay cầm</td></tr>
+</table>
+
+<div class="note"><b>Cách bấm tổ hợp phím:</b> ví dụ <span class="key">L1 + X</span> nghĩa là <b>giữ L1</b>, rồi <b>nhấn X</b>, sau đó nhả cả hai.</div>
+
+<p><b>Bật tay cầm:</b> giữ Power hơn 2 giây đến khi nghe tiếng bíp. <b>Tắt:</b> giữ Power khoảng 2–3 giây đến khi màn hình tối.<br>
+<b>Sạc tay cầm:</b> cáp Type-C, nguồn 5 V/1 A, đèn xanh lá = đang sạc.</p>
+
+<p><b>Màn hình tay cầm:</b></p>
+<table>
+  <tr><th>Vị trí</th><th>Ý nghĩa</th></tr>
+  <tr><td>Góc trên trái</td><td>Vạch sóng xanh = đã kết nối robot. Không có vạch = chưa kết nối</td></tr>
+  <tr><td>Góc trên phải</td><td>Pin của <b>tay cầm</b> (không phải pin robot)</td></tr>
+  <tr><td>Giữa</td><td><code>bat</code> = pin robot; <code>pwr</code> = nguồn robot; <code>errcode</code> = mã lỗi (0 là bình thường)</td></tr>
+  <tr><td><b>Góc dưới trái</b></td><td><b>Chế độ</b> hiện tại</td></tr>
+  <tr><td><b>Góc dưới phải</b></td><td><b>Trạng thái</b> hiện tại</td></tr>
+</table>
+
+<h3>3.2 Tay cầm VR (PICO 4 Ultra)</h3>
+<table>
+  <tr><th>Nút</th><th>Vị trí, cách bấm</th><th>Chức năng</th></tr>
+  <tr><td><b>Grip</b></td><td>Mặt <b>bên cán</b>, bóp bằng <b>ngón giữa</b></td><td><b>Công tắc cho phép.</b> Giữ = tay robot bám theo tay cầm; nhả = tay robot đứng yên</td></tr>
+  <tr><td><b>Trigger</b> (cò)</td><td>Mặt <b>trước</b>, bóp bằng <b>ngón trỏ</b></td><td>Đóng/mở kẹp</td></tr>
+  <tr><td>X, Y</td><td>Tay cầm trái</td><td>Về tư thế, thu dữ liệu</td></tr>
+  <tr><td>A, B</td><td>Tay cầm phải</td><td>Về tư thế, thu dữ liệu</td></tr>
+  <tr><td>Cần gạt (joystick)</td><td>Trên mặt tay cầm</td><td>Điều khiển xe (bản di động); ấn cả 2 = dừng khẩn cấp</td></tr>
+  <tr><td>≡ và ○</td><td>Nút nhỏ</td><td>Nút hệ thống của kính, không dùng điều khiển robot</td></tr>
+</table>
+
+<div class="warn"><b>Lỗi người mới hay gặp:</b> bóp nhầm <b>Trigger</b> (ngón trỏ) thay vì <b>Grip</b> (ngón giữa). Kết quả: robot chỉ đóng/mở kẹp mà tay không di chuyển.</div>
+
+<!-- ===================================================== -->
+<h2>4. PIN VÀ SẠC</h2>
+
+<h3>4.1 Pin robot</h3>
+<ul>
+  <li><b>Xem mức pin:</b> nhấn nhanh nút nguồn robot 1 lần, hoặc xem <code>bat</code> trên màn hình tay cầm.</li>
+  <li><b>Sạc:</b>
+    <ol>
+      <li>Nối đế sạc pin với bộ đổi nguồn (đầu cắm tròn có khấc, xoay đúng khấc rồi cắm).</li>
+      <li>Rút pin khỏi robot, cắm vào đế sạc, ấn xuống cho chặt.</li>
+      <li>Cắm bộ đổi nguồn vào ổ điện 220 V.</li>
+    </ol>
+  </li>
+</ul>
+<table>
+  <tr><th>Đèn</th><th>Chưa sạc</th><th>Đang sạc</th><th>Đầy</th><th>Lỗi</th></tr>
+  <tr><td>Đèn pin</td><td>Tắt</td><td>Xanh lá nhấp nháy</td><td>Xanh lá đứng</td><td>Đỏ nhấp nháy</td></tr>
+  <tr><td>Đèn bộ đổi nguồn</td><td>Xanh lá đứng</td><td>Xanh dương đứng</td><td>Xanh lá đứng</td><td></td></tr>
+</table>
+<ul>
+  <li>Sạc đầy thì rút bộ đổi nguồn, không cắm sạc liên tục.</li>
+  <li>Không dùng lâu: để pin ở <b>50–60%</b>, cứ <b>3 tháng sạc lại 1 lần</b>.</li>
+</ul>
+
+<h3>4.2 Pin xe đế (chỉ bản Mobile Dual-Arm)</h3>
+<p>Điện áp bình thường 24–29,4 V. Đèn xe đế <b>đỏ nhấp nháy = pin yếu</b>. Sạc bằng bộ sạc 10 A đi kèm, cắm vào cổng phía sau xe.</p>
+
+<!-- ===================================================== -->
+<h2>5. KHÁI NIỆM CHẾ ĐỘ VÀ TRẠNG THÁI</h2>
+
+<p>Đây là phần <b>quan trọng nhất</b> cần hiểu. Robot lúc nào cũng ở <b>1 chế độ</b> (hiện ở góc dưới trái màn hình) và <b>1 trạng thái</b> trong chế độ đó (góc dưới phải).</p>
+
+<table>
+  <tr><th>Chế độ</th><th>Cấu hình</th><th>Ý nghĩa</th><th>Màu đèn robot</th></tr>
+  <tr><td><b>Motion</b></td><td>2 tay</td><td>Chạy động tác mẫu; dạy robot bằng cách cầm tay kéo</td><td>Xanh tím</td></tr>
+  <tr><td><b>Teleop</b></td><td>2 tay</td><td>Tay robot làm theo tay người qua kính VR</td><td>Xanh dương đứng</td></tr>
+  <tr><td><b>Drive</b></td><td>Chân</td><td>Điều khiển robot đi bằng tay cầm có màn hình</td><td>Xanh dương đứng</td></tr>
+  <tr><td><b>High-Level Dev</b></td><td>Cả hai</td><td>Robot nhận lệnh từ chương trình máy tính / mô hình AI</td><td>Xanh lơ (cyan) đứng</td></tr>
+  <tr><td><b>Low-Level Dev</b></td><td>Cả hai</td><td>Chương trình điều khiển trực tiếp từng khớp (dành cho kỹ sư)</td><td>Xanh lá đứng</td></tr>
+</table>
+
+<p><b>Trạng thái <code>Idle</code></b> nghĩa là robot đang nghỉ, các khớp thả lỏng. <b>Mọi lần đổi chế độ đều phải về Idle trước.</b></p>
+
+<h3>5.1 Cách đổi chế độ (thuộc lòng)</h3>
+<ol>
+  <li><b>Đỡ robot</b> (vì robot sẽ thả lỏng khớp).</li>
+  <li>Bấm <span class="key">L1 + □</span> → chờ góc dưới phải hiện <b>Idle</b>.</li>
+  <li>Bấm <span class="key">R1 + ►</span> (chế độ tiếp theo) hoặc <span class="key">R1 + ◄</span> (chế độ trước) — mỗi lần bấm sang 1 chế độ.</li>
+  <li>Nhìn góc dưới trái đến khi đúng tên chế độ cần dùng.</li>
+  <li>Kiểm tra màu đèn trên thân robot đúng theo bảng trên.</li>
+</ol>
+<p>Thứ tự xoay vòng:</p>
+<ul>
+  <li><b>2 tay:</b> Motion → Teleop → High-Level Dev → Low-Level Dev → (quay lại Motion)</li>
+  <li><b>Chân:</b> Drive → High-Level Dev → Low-Level Dev → (quay lại Drive)</li>
+</ul>
+<div class="note"><b>Mẹo:</b> Màn hình đã hiện Idle mà bấm R1 + ► không đổi được → bấm L1 + □ thêm 1 lần rồi thử lại.<br>
+Robot <b>nhớ chế độ cuối cùng</b>: lần bật sau sẽ ở đúng chế độ trước khi tắt.</div>
+
+<h3>5.2 Ý nghĩa đèn trạng thái trên thân robot</h3>
+<table>
+  <tr><th>Màu đèn</th><th>Ý nghĩa</th></tr>
+  <tr><td>Trắng nhấp nháy chậm</td><td>Đang khởi động, chờ khoảng 20 giây</td></tr>
+  <tr><td>Đỏ đứng</td><td>Robot có lỗi</td></tr>
+  <tr><td>Đỏ nhấp nháy</td><td>Pin dưới 20%</td></tr>
+  <tr><td>Đỏ nhấp nháy nhanh</td><td>Pin dưới 5% — dừng ngay</td></tr>
+  <tr><td>Vàng nhấp nháy</td><td>Đang nhấn nút dừng khẩn cấp trên thân robot</td></tr>
+  <tr><td>Vàng đứng</td><td>Robot chân bị ngã</td></tr>
+  <tr><td>Vàng "thở" (sáng tối từ từ)</td><td>Robot chân bị nhấc khỏi mặt đất</td></tr>
+  <tr><td>Tím chuyển động</td><td>Robot bánh xe đang ở chế độ cầu thang</td></tr>
+  <tr><td>Xanh tím / xanh dương / xanh lơ / xanh lá</td><td>Chế độ đang dùng (xem bảng mục 5)</td></tr>
+</table>
+
+<!-- ===================================================== -->
+<h2>6. VẬN HÀNH ROBOT CẤU HÌNH 2 TAY</h2>
+
+<h3>6.1 Kiểm tra trước khi bật</h3>
+<ul>
+  <li>Đầu robot đã lắp, dây nguồn và dây tín hiệu của đầu đã cắm (thiếu thì robot không khởi động).</li>
+  <li>Dây nguồn cắm đúng cổng. Nút dừng khẩn cấp trên thân đã nhả.</li>
+  <li>Xung quanh robot trống 1 m.</li>
+</ul>
+
+<h3>6.2 Bật robot</h3>
+<ol>
+  <li>Cắm pin đã sạc vào khoang pin, ấn đến khi nghe khóa.<br>
+      – Bản giá cố định: cắm thêm bộ đổi nguồn vào cổng nguồn ngoài và ổ 220 V.<br>
+      – Bản xe di động: bật công tắc nguồn phía sau xe.</li>
+  <li>Nhấn nhanh nút nguồn robot <b>0,5 giây</b>, rồi <b>giữ 3 giây</b> → đèn pin sáng.</li>
+  <li>Giữ nút Power tay cầm 2 giây → màn hình sáng.</li>
+  <li>Chờ khoảng 20 giây: đèn robot chuyển từ trắng nhấp nháy sang màu đứng.</li>
+  <li>Màn hình tay cầm có vạch sóng xanh = sẵn sàng.</li>
+</ol>
+
+<h3>6.3 Lệnh tay cầm có màn hình cho robot 2 tay</h3>
+<table>
+  <tr><th>Việc</th><th>Nút</th><th>Điều kiện</th><th>Kết quả</th></tr>
+  <tr><td>Về tư thế an toàn</td><td><span class="key">L1 + X</span></td><td>Chế độ Teleop hoặc High-Level Dev</td><td>2 tay buông thõng rồi robot tự vào Idle</td></tr>
+  <tr><td>Về Idle ngay</td><td><span class="key">L1 + □</span></td><td>Mọi lúc</td><td>Khớp thả lỏng, tay từ từ hạ xuống</td></tr>
+  <tr><td>Đổi chế độ</td><td><span class="key">R1 + ►</span> / <span class="key">R1 + ◄</span></td><td>Idle</td><td></td></tr>
+  <tr><td>Chạy động tác mẫu (demo)</td><td><span class="key">L1 + △</span></td><td>Chế độ Motion, trạng thái Idle</td><td>Robot chạy động tác có sẵn</td></tr>
+  <tr><td>Vào chế độ dạy bằng tay (Hand Guide)</td><td><span class="key">L1 + ○</span></td><td>Chế độ Motion, trạng thái Idle</td><td>Tay robot mềm, kéo được bằng tay</td></tr>
+  <tr><td>Bắt đầu / dừng ghi động tác</td><td><span class="key">R1 + X</span></td><td>Hand Guide</td><td></td></tr>
+  <tr><td>Phát lại động tác vừa ghi</td><td><span class="key">R1 + □</span></td><td>Hand Guide</td><td></td></tr>
+</table>
+
+<h3>6.4 Chạy động tác mẫu (demo)</h3>
+<ol>
+  <li>Dọn trống 1 m quanh robot.</li>
+  <li><span class="key">L1 + □</span> → Idle → <span class="key">R1 + ►</span> đến chế độ <b>Motion</b>.</li>
+  <li><span class="key">L1 + △</span> → robot chạy demo.</li>
+  <li>Dừng: <span class="key">L1 + □</span>.</li>
+</ol>
+
+<h3>6.5 Dạy robot bằng cách cầm tay kéo</h3>
+<ol>
+  <li><span class="key">L1 + □</span> → Idle → <span class="key">R1 + ►</span> đến chế độ <b>Motion</b>.</li>
+  <li><span class="key">L1 + ○</span> → màn hình hiện <b>Hand Guide</b>.</li>
+  <li><span class="key">R1 + X</span> → bắt đầu ghi.</li>
+  <li>Cầm tay robot kéo theo động tác muốn dạy.</li>
+  <li><span class="key">R1 + X</span> → dừng ghi.</li>
+  <li>Buông tay, lùi ra xa 1 m.</li>
+  <li><span class="key">R1 + □</span> → robot làm lại động tác vừa dạy.</li>
+</ol>
+
+<h3>6.6 Điều khiển 2 tay robot bằng kính VR (chế độ Teleop)</h3>
+
+<p><b>Bước 1 — Chuyển robot sang Teleop:</b> <span class="key">L1 + X</span> (2 tay buông thõng) → <span class="key">L1 + □</span> → Idle → <span class="key">R1 + ►</span> đến khi màn hình hiện <b>Teleop</b> và <b>Active</b>, đèn xanh dương.</p>
+
+<p><b>Bước 2 — Kết nối kính (lần đầu):</b></p>
+<ol>
+  <li>Giữ nút nguồn bên phải kính khoảng 3 giây. Không bóc miếng dán che cảm biến trên kính.</li>
+  <li>Dùng tay cầm phải để trỏ, bóp nhẹ cò để chọn.</li>
+  <li>Settings → Wi-Fi → chọn <b>TRON2A_..._5G</b>, mật khẩu <b>12345678</b>.</li>
+  <li>Library → Unknown Sources → mở app <b>Limx_teleop</b>.</li>
+  <li>Chọn <b>Tron2</b>, nhập IP <b>10.192.1.2</b> → Connect.</li>
+  <li>Chọn <b>PICO Controllers</b>. Bật Head Follow nếu muốn đầu robot quay theo kính. Bật hình camera cổ tay. Nếu hỏi "body following" → chọn No.</li>
+</ol>
+
+<p><b>Bước 3 — Điều khiển:</b></p>
+<table>
+  <tr><th>Việc</th><th>Tay cầm trái</th><th>Tay cầm phải</th></tr>
+  <tr><td>Tay robot bám theo tay cầm</td><td>Giữ Grip</td><td>Giữ Grip</td></tr>
+  <tr><td>Khóa tay robot đứng yên</td><td>Nhả Grip</td><td>Nhả Grip</td></tr>
+  <tr><td>Đóng kẹp (bóp càng sâu càng chặt)</td><td>Giữ Grip + bóp Trigger</td><td>Giữ Grip + bóp Trigger</td></tr>
+  <tr><td>Mở kẹp</td><td>Nhả Trigger</td><td>Nhả Trigger</td></tr>
+  <tr><td>Tay về tư thế ban đầu (khuỷu gập 90°)</td><td>Giữ Grip + X</td><td>Giữ Grip + A</td></tr>
+  <tr><td>Cả 2 tay về buông thõng</td><td></td><td>Giữ Grip + B</td></tr>
+  <tr><td>Bắt đầu ghi dữ liệu</td><td>Y</td><td></td></tr>
+  <tr><td>Dừng ghi dữ liệu</td><td></td><td>B</td></tr>
+  <tr><td>Đầu robot về thẳng</td><td colspan="2">Giữ Grip cả 2 tay + X + A</td></tr>
+  <tr><td><b>Dừng khẩn cấp</b></td><td colspan="2"><b>Ấn cả 2 cần gạt xuống cùng lúc</b>. Thoát: ấn cần gạt phải</td></tr>
+</table>
+
+<p><b>Riêng bản xe di động:</b></p>
+<table>
+  <tr><th>Việc</th><th>Thao tác</th></tr>
+  <tr><td>Tiến, lùi, đi ngang, đi chéo</td><td>Giữ Grip trái + gạt cần trái</td></tr>
+  <tr><td>Xoay tại chỗ</td><td>Giữ Grip phải + gạt cần phải sang trái/phải</td></tr>
+  <tr><td>Nâng / hạ thân robot</td><td>Giữ Grip phải + gạt cần phải lên/xuống</td></tr>
+  <tr><td>Đỗ xe (khóa 4 bánh)</td><td>Ấn giữ cần phải 1 giây</td></tr>
+</table>
+
+<div class="note"><b>Cách tay robot di chuyển:</b> tay robot <b>không nhảy</b> tới chỗ tay cầm. Từ lúc bóp Grip, tay cầm đi bao xa theo hướng nào thì tay robot đi bấy nhiêu theo hướng đó, tính từ chỗ nó đang đứng. Muốn đi xa: nhả Grip, đưa tay cầm về, bóp Grip lại rồi đi tiếp (giống nhấc chuột lên đặt lại).</div>
+
+<div class="warn">
+<b>Lưu ý khi điều khiển bằng VR:</b>
+<ul>
+  <li>Trước khi bóp Grip, đặt tay mình cùng tư thế với tay robot.</li>
+  <li>Cử động <b>nhỏ và chậm</b>. Robot phản hồi trễ khoảng 0,1 giây.</li>
+  <li><b>Nhả Grip trước khi bước đi</b>, nếu không tay robot sẽ chạy theo người.</li>
+  <li>Đứng ngoài tầm với của tay robot.</li>
+</ul>
+</div>
+
+<h3>6.7 Tắt robot 2 tay</h3>
+<ol>
+  <li><span class="key">L1 + X</span> → 2 tay buông thõng, Idle.</li>
+  <li>Bản giá cố định: rút nguồn ngoài. Bản xe di động: tắt công tắc phía sau xe.</li>
+  <li>Nhấn nhanh nút nguồn robot 0,5 giây rồi giữ 3 giây → đèn tắt.</li>
+  <li>Giữ nút Power tay cầm đến khi màn hình tắt.</li>
+</ol>
+
+<!-- ===================================================== -->
+<h2>7. VẬN HÀNH ROBOT CẤU HÌNH CHÂN</h2>
+
+<h3>7.1 Đặt tư thế trước khi bật (rất quan trọng)</h3>
+<p>Đặt robot trên sàn phẳng, không trơn, robot <b>tự đứng cân bằng</b>:</p>
+<ul>
+  <li><b>Chân thường (Sole):</b> đầu gối hướng ra <b>phía trước</b>.</li>
+  <li><b>Chân bánh xe:</b> đầu gối hướng ra <b>phía sau</b>.</li>
+</ul>
+<div class="warn"><b>Không bao giờ bật robot ở tư thế khác</b> (chân dạng ra, bánh xoay ra ngoài, robot nằm). Đầu robot có thể đập xuống đất, chân bị xoắn hoặc robot bị lật.</div>
+
+<h3>7.2 Bật robot</h3>
+<ol>
+  <li>Robot đúng tư thế, nút dừng khẩn cấp trên thân đã nhả. <b>Móc dây treo an toàn</b> nếu là lần đầu.</li>
+  <li>Cắm pin đầy, ấn đến khi khóa.</li>
+  <li>Nhấn nhanh nút nguồn 0,5 giây rồi giữ 3 giây.</li>
+  <li>Bật tay cầm (giữ Power 2 giây).</li>
+  <li>Chờ khoảng 20 giây đến khi đèn hết nhấp nháy trắng, tay cầm có vạch sóng.</li>
+</ol>
+
+<h3>7.3 Cho robot đứng dậy và đi</h3>
+<ol>
+  <li>Nếu chưa ở chế độ <b>Drive</b>: <span class="key">L1 + □</span> → Idle → <span class="key">R1 + ►</span> đến Drive (đèn xanh dương).</li>
+  <li><span class="key">L1 + ○</span> → trạng thái <b>Prepare</b>: robot chạm đất, ngẩng đầu.</li>
+  <li><span class="key">L1 + △</span> → robot đứng dậy, trạng thái <b>Walk</b>.</li>
+  <li>Dùng cần gạt để đi (bảng dưới). Lần đầu <b>gạt nhẹ</b> — robot rất nhanh.</li>
+</ol>
+
+<table>
+  <tr><th>Việc</th><th>Nút</th><th>Ghi chú</th></tr>
+  <tr><td>Tiến / lùi</td><td>Cần gạt <b>trái</b> lên / xuống</td><td>Gạt càng xa càng nhanh</td></tr>
+  <tr><td>Đi ngang trái / phải</td><td>Cần gạt <b>trái</b> sang trái / phải</td><td>Chỉ chân thường; bánh xe không đi ngang được</td></tr>
+  <tr><td>Xoay tại chỗ</td><td>Cần gạt <b>phải</b> sang trái / phải</td><td>Dùng cùng cần trái để vừa đi vừa rẽ</td></tr>
+  <tr><td>Nâng / hạ thân</td><td>Giữ <span class="key">R1</span> + phím ▲ / ▼</td><td>Nhả là dừng; tắt máy bật lại sẽ về chiều cao mặc định</td></tr>
+  <tr><td>Bật / tắt chế độ cầu thang</td><td>Giữ <span class="key">Share</span> 2 giây</td><td>Đèn tím = đang ở chế độ cầu thang. Nên dùng bánh xe</td></tr>
+  <tr><td>Đứng dậy khi bị ngã</td><td><span class="key">L2 + △</span></td><td>Chỉ dùng khi robot đã ngã (đèn vàng đứng)</td></tr>
+  <tr><td>Ngồi xuống, gập chân</td><td><span class="key">L1 + X</span></td><td>Xong robot tự vào Idle</td></tr>
+  <tr><td>Về Idle ngay</td><td><span class="key">L1 + □</span></td><td><b>Chỉ dùng khẩn cấp</b> — robot thả lỏng, có thể đổ</td></tr>
+</table>
+
+<h3>7.4 Khi robot bị ngã</h3>
+<ol>
+  <li>Đèn robot vàng đứng = robot đã phát hiện bị ngã.</li>
+  <li>Kiểm tra xung quanh, không ai đứng sát robot.</li>
+  <li>Bấm <span class="key">L2 + △</span> → robot tự đứng dậy.</li>
+  <li>Không đứng được: <span class="key">L1 + □</span>, tắt robot, dựng lại đúng tư thế bằng tay rồi bật lại.</li>
+</ol>
+
+<h3>7.5 Leo cầu thang</h3>
+<ul>
+  <li>Nên dùng <b>chân bánh xe</b>. Chân thường leo cầu thang có nguy cơ lật cao, phải có dây treo an toàn.</li>
+  <li>Robot đang đứng → giữ <span class="key">Share</span> 2 giây (đèn tím) → gạt cần trái tiến lên dứt khoát → lên xong giữ Share 2 giây để về chế độ đất bằng.</li>
+</ul>
+
+<h3>7.6 Đế sạc tự động (chỉ chân bánh xe)</h3>
+<ol>
+  <li>Đế sạc đã cắm điện, đèn đế xanh lá. Trước đế trống bán kính 1 m, không có nắng chiếu thẳng.</li>
+  <li>Lái robot đến cách đế <b>20–65 cm</b>, phía trước đế.</li>
+  <li>Bấm <span class="key">L2 + X</span> → màn hình hiện <b>Docking</b>, robot tự lùi vào đế.</li>
+  <li>Vào xong: màn hình <b>Charging</b>, đèn đế màu cam = đang sạc.</li>
+</ol>
+<table>
+  <tr><th>Đèn đế sạc</th><th>Ý nghĩa</th></tr>
+  <tr><td>Xanh lá đứng</td><td>Đã bật, đang chờ; hoặc đã sạc đầy</td></tr>
+  <tr><td>Cam đứng</td><td>Đang sạc</td></tr>
+  <tr><td>Đỏ nhấp nháy</td><td>Đế bị lỗi — ngắt điện, báo người phụ trách</td></tr>
+</table>
+
+<h3>7.7 Tắt robot chân</h3>
+<ol>
+  <li><span class="key">L1 + X</span> → robot ngồi xổm, gập chân, hạ xuống ổn định.</li>
+  <li>Giữ nút nguồn robot 3 giây → đèn tắt.</li>
+  <li>Tắt tay cầm.</li>
+  <li>Đèn tắt hết mới rút pin.</li>
+</ol>
+
+<!-- ===================================================== -->
+<h2>8. ĐIỀU KHIỂN QUA TRANG WEB</h2>
+
+<p>Dùng khi không có tay cầm có màn hình, hoặc để xem trạng thái robot.</p>
+<ol>
+  <li>Máy tính kết nối Wi-Fi robot (mục 9).</li>
+  <li>Mở trình duyệt, vào <b>http://10.192.1.2:8080</b>.</li>
+  <li>Bấm <b>Robot Control</b> ở menu trái.</li>
+</ol>
+<table>
+  <tr><th>Nút trên web</th><th>Chức năng</th></tr>
+  <tr><td>VR Teleoperation / Developer / Low-level Developer / Demo &amp; Teaching</td><td>Chuyển chế độ (chỉ khi đang Idle, trạng thái hiện <code>ST_IDLE</code>)</td></tr>
+  <tr><td>Home</td><td>2 tay về buông thõng rồi vào Idle (giống L1 + X)</td></tr>
+  <tr><td>Idle Mode</td><td>Vào Idle ngay (giống L1 + □)</td></tr>
+  <tr><td>Zero Calibration</td><td>Hiệu chuẩn điểm 0</td></tr>
+  <tr><td>Emergency Stop (góc trên phải)</td><td>Dừng khẩn cấp</td></tr>
+  <tr><td>Demo &amp; Teaching → Motion Demo</td><td>Chạy động tác mẫu</td></tr>
+  <tr><td>Demo &amp; Teaching → Drag Teaching</td><td>Ghi, đặt tên, phát lại, xóa các động tác dạy bằng tay</td></tr>
+</table>
+
+<p>Các trang web khác của robot:</p>
+<table>
+  <tr><th>Địa chỉ</th><th>Dùng để</th></tr>
+  <tr><td>http://10.192.1.2:8080</td><td>Quản lý robot, xem SN, nâng cấp firmware, cài Wi-Fi</td></tr>
+  <tr><td>http://10.192.1.2:8090</td><td>Xuất log lỗi gửi hãng</td></tr>
+  <tr><td>https://10.192.1.4/</td><td>Phần mềm thu dữ liệu (xem camera, ghi dữ liệu)</td></tr>
+</table>
+
+<!-- ===================================================== -->
+<h2>9. KẾT NỐI MẠNG</h2>
+
+<table>
+  <tr><th>Cách</th><th>Thực hiện</th></tr>
+  <tr><td><b>Wi-Fi</b></td><td>Kết nối mạng <b>TRON2A_..._5G</b> hoặc <b>TRON2A_..._2.4G</b>, mật khẩu <b>12345678</b></td></tr>
+  <tr><td><b>Dây mạng</b></td><td>Cắm cáp LAN vào cổng mạng phía sau robot. Đặt IP tĩnh cho máy tính: <b>10.192.1.120</b>, subnet <b>255.255.255.0</b></td></tr>
+  <tr><td><b>Cho robot vào Internet</b></td><td>Trang 8080 → biểu tượng Wi-Fi bên phải → nhập tên Wi-Fi, mật khẩu</td></tr>
+</table>
+<p><b>Kiểm tra kết nối:</b> mở Command Prompt, gõ <code>ping 10.192.1.2</code>. Có dòng "Reply from" là kết nối được.</p>
+<div class="note">Khi điều khiển bằng kính VR: kính dùng Wi-Fi <b>5G</b> của robot. Nếu robot cần nối Internet thì cho robot nối Wi-Fi <b>2,4 GHz</b> bên ngoài, tránh nhiễu làm tay robot giật.</div>
+
+<!-- ===================================================== -->
+<h2>10. DỪNG KHẨN CẤP VÀ HIỆU CHUẨN ĐIỂM 0</h2>
+
+<h3>10.1 Dừng khẩn cấp</h3>
+<table>
+  <tr><th>Cách</th><th>Thao tác</th><th>Thoát dừng khẩn cấp</th></tr>
+  <tr><td>Tay cầm có màn hình</td><td><b>Ấn cả 2 cần gạt xuống cùng lúc</b></td><td>Ấn cần gạt phải 1 lần</td></tr>
+  <tr><td>Tay cầm VR</td><td>Ấn cả 2 cần gạt xuống cùng lúc</td><td>Ấn cần gạt phải 1 lần</td></tr>
+  <tr><td>Nút đỏ trên thân robot</td><td>Nhấn nút</td><td>Nhả nút rồi <b>tắt và bật lại robot</b></td></tr>
+  <tr><td>Trang web 8080</td><td>Nút Emergency Stop góc trên phải</td><td></td></tr>
+</table>
+<div class="warn">Dừng khẩn cấp cắt điện tất cả động cơ ngay lập tức: <b>tay robot rơi xuống, robot chân ngã</b>. Chỉ dùng khi thật sự nguy hiểm. Người mới nên <b>tập trước</b> thao tác ấn 2 cần gạt khi robot đang đứng yên.</div>
+
+<h3>10.2 Hiệu chuẩn điểm 0</h3>
+<p><b>Chỉ làm khi:</b> vừa nâng cấp firmware robot, hoặc robot bị va đập mạnh làm tay/chân lệch vị trí.</p>
+<ol>
+  <li><span class="key">L1 + X</span> → robot về tư thế an toàn, Idle. Bản xe di động: nâng giá lên cao nhất trước.</li>
+  <li>Bấm <span class="key">L1 + R1</span> (hoặc nút Zero Calibration trên web).</li>
+  <li>Đèn đỏ = thất bại, làm lại.</li>
+  <li>Xong chờ 5 giây rồi mới thao tác tiếp.</li>
+</ol>
+
+<!-- ===================================================== -->
+<h2>11. BẢO DƯỠNG VÀ NÂNG CẤP</h2>
+
+<h3>11.1 Bảo dưỡng định kỳ</h3>
+<table>
+  <tr><th>Việc</th><th>Tần suất</th></tr>
+  <tr><td>Lau robot bằng khăn sợi mịn, không dùng hóa chất</td><td>Sau mỗi lần dùng ở nơi bụi</td></tr>
+  <tr><td>Làm sạch bụi ở các khớp, kiểm tra vít lỏng</td><td>Hàng tháng</td></tr>
+  <tr><td>Sạc pin về 50–60% nếu không dùng</td><td>3 tháng/lần</td></tr>
+  <tr><td>Cất robot trong thùng chuyên dụng đi kèm</td><td>Khi vận chuyển, cất lâu</td></tr>
+  <tr><td>Lau tiếp điểm đế sạc (ngắt điện trước)</td><td>Hàng tháng</td></tr>
+</table>
+
+<h3>11.2 Thay tay / chân</h3>
+<ul>
+  <li><b>Tắt nguồn robot trước.</b></li>
+  <li>Dùng lục giác chữ L 3 mm trong bộ dụng cụ. Cắm đầu nối hết rồi mới siết từng vít M4.</li>
+  <li>Vít đã tháo/lắp 3 lần thì <b>thay vít mới</b> (vít M4×8 lục giác chìm). Vít lỏng làm robot mất kết nối hoặc đi bị lệch.</li>
+</ul>
+
+<h3>11.3 Nâng cấp firmware robot (người phụ trách thực hiện)</h3>
+<ol>
+  <li>Tải firmware tại https://www.limxdynamics.com/en/downloads (chọn TRON2).</li>
+  <li>Vào trang 8080 → Version Management → chọn loại firmware → Select file → Upgrade.</li>
+  <li>Firmware động cơ phải nâng 2 lần: lần 1 chọn file "Motor Driver Firmware", lần 2 chọn file "Motor Driver Firmware Supplementary Package".</li>
+  <li><b>Không tắt nguồn trong lúc nâng cấp.</b></li>
+  <li>Nâng cấp xong: hiệu chuẩn điểm 0 (mục 10.2), cập nhật phần mềm thu dữ liệu (mục 12).</li>
+</ol>
+
+<!-- ===================================================== -->
+<h2>12. XỬ LÝ SỰ CỐ</h2>
+
+<table>
+  <tr><th style="width:32%">Hiện tượng</th><th>Cách xử lý</th></tr>
+  <tr><td>Robot không khởi động</td><td>Pin đã cắm chặt chưa? Pin còn không? Đầu robot đã cắm dây chưa (cấu hình tay)? Nút dừng khẩn cấp trên thân đã nhả chưa?</td></tr>
+  <tr><td>Tay cầm không có vạch sóng</td><td>Chờ robot khởi động xong (đèn hết nhấp nháy trắng); tắt bật lại tay cầm</td></tr>
+  <tr><td>Bấm R1 + ► không đổi chế độ</td><td>Chưa ở Idle → bấm L1 + □; đã Idle vẫn không được → bấm L1 + □ thêm 1 lần</td></tr>
+  <tr><td>Robot không phản ứng với bất kỳ lệnh nào</td><td>Robot đang dừng khẩn cấp → ấn cần gạt phải; nút đỏ trên thân đang nhấn → nhả và bật lại robot</td></tr>
+  <tr><td>L1 + △ không chạy demo</td><td>Phải đang ở chế độ Motion và trạng thái Idle</td></tr>
+  <tr><td>Bóp tay cầm VR, robot chỉ đóng/mở kẹp, tay không di chuyển</td><td>
+    1. Đang bóp nhầm Trigger (ngón trỏ) — phải bóp <b>Grip</b> ở bên cán bằng ngón giữa.<br>
+    2. Robot chưa ở chế độ Teleop/Active.<br>
+    3. App trên kính chưa chọn PICO Controllers.<br>
+    4. Vừa nâng firmware mà chưa cập nhật phần mềm thu dữ liệu (dòng dưới).</td></tr>
+  <tr><td>Nút trên tay cầm VR không phản hồi sau khi nâng cấp firmware</td><td>Người phụ trách cập nhật phần mềm thu dữ liệu: robot có Internet → máy tính chạy <code>ssh guest@10.192.1.4</code> (mật khẩu 123456) → <code>cd limx-agent/</code> → <code>git pull</code> → <code>bash upgrade.sh</code> → tắt bật lại robot</td></tr>
+  <tr><td>Tay robot giật, hình trong kính bị trễ</td><td>Lại gần robot; tránh nguồn nhiễu Wi-Fi; robot nối Internet qua 2,4 GHz</td></tr>
+  <tr><td>Kính VR hay tự tắt màn hình</td><td>Không bóc miếng dán che cảm biến trên kính</td></tr>
+  <tr><td>Robot chân ngã, L2 + △ không đứng được</td><td>L1 + □, tắt robot, dựng đúng tư thế bằng tay, bật lại</td></tr>
+  <tr><td>Robot bánh xe không tìm thấy đế sạc</td><td>Đưa robot vào vùng 20–65 cm trước đế; dọn vật cản; kiểm tra đế có đèn xanh; tránh nắng chiếu thẳng</td></tr>
+  <tr><td>Màn hình tay cầm có <code>errcode</code> khác 0, hoặc đèn robot đỏ đứng</td><td>Ghi lại mã lỗi, chụp ảnh, báo người phụ trách. Xuất log tại http://10.192.1.2:8090 để gửi hãng</td></tr>
+</table>
+
+<p><b>Liên hệ:</b> người phụ trách robot (ghi ở trang đầu). Hỗ trợ kỹ thuật hãng: https://www.limxdynamics.com</p>
+
+<!-- ===================================================== -->
+<h2>PHỤ LỤC A — CHECKLIST MỖI LẦN VẬN HÀNH</h2>
+
+<h3>Trước khi bật</h3>
+<table class="check">
+  <tr><td>☐</td><td>Pin robot và tay cầm đã sạc</td></tr>
+  <tr><td>☐</td><td>Dây cắm đúng cổng, chặt (không cắm 24 V vào cổng 48 V)</td></tr>
+  <tr><td>☐</td><td>Nút dừng khẩn cấp trên thân đã nhả</td></tr>
+  <tr><td>☐</td><td>Xung quanh robot trống 1 m, sàn phẳng không trơn</td></tr>
+  <tr><td>☐</td><td>Cấu hình chân: đúng tư thế sẵn sàng; có dây treo an toàn (lần đầu)</td></tr>
+  <tr><td>☐</td><td>Người vận hành đã biết cách dừng khẩn cấp</td></tr>
+</table>
+
+<h3>Sau khi dùng</h3>
+<table class="check">
+  <tr><td>☐</td><td>Bấm L1 + X, robot về tư thế an toàn</td></tr>
+  <tr><td>☐</td><td>Tắt robot, tắt tay cầm, tắt kính VR</td></tr>
+  <tr><td>☐</td><td>Rút pin đi sạc (nếu cần), cất thiết bị đúng chỗ</td></tr>
+  <tr><td>☐</td><td>Ghi sổ: ngày, người dùng, thời gian, sự cố (nếu có)</td></tr>
+</table>
+
+<!-- ===================================================== -->
+<h2>PHỤ LỤC B — THẺ TRA CỨU NHANH (in và dán cạnh robot)</h2>
+
+<h3>Tay cầm có màn hình — lệnh chung</h3>
+<table>
+  <tr><th style="width:30%">Nút</th><th>Chức năng</th></tr>
+  <tr><td><span class="key">L1 + □</span></td><td>Về Idle ngay (đỡ robot trước)</td></tr>
+  <tr><td><span class="key">L1 + X</span></td><td>Về tư thế an toàn rồi Idle — <b>dùng trước khi tắt máy</b></td></tr>
+  <tr><td><span class="key">R1 + ►</span> / <span class="key">R1 + ◄</span></td><td>Đổi chế độ (chỉ khi Idle)</td></tr>
+  <tr><td><span class="key">L1 + R1</span></td><td>Hiệu chuẩn điểm 0 (khi Idle)</td></tr>
+  <tr><td><b>Ấn cả 2 cần gạt</b></td><td><b>DỪNG KHẨN CẤP</b> — thoát: ấn cần gạt phải</td></tr>
+</table>
+
+<h3>Robot 2 tay</h3>
+<table>
+  <tr><td style="width:30%"><span class="key">L1 + △</span></td><td>Chạy demo (Motion → Idle)</td></tr>
+  <tr><td><span class="key">L1 + ○</span></td><td>Dạy bằng tay — Hand Guide (Motion → Idle)</td></tr>
+  <tr><td><span class="key">R1 + X</span></td><td>Bắt đầu / dừng ghi động tác</td></tr>
+  <tr><td><span class="key">R1 + □</span></td><td>Phát lại động tác</td></tr>
+</table>
+
+<h3>Robot chân</h3>
+<table>
+  <tr><td style="width:30%"><span class="key">L1 + ○</span></td><td>Idle → Prepare (chạm đất)</td></tr>
+  <tr><td><span class="key">L1 + △</span></td><td>Prepare → đứng dậy (Walk)</td></tr>
+  <tr><td>Cần gạt trái</td><td>Tiến, lùi, đi ngang (chân thường)</td></tr>
+  <tr><td>Cần gạt phải</td><td>Xoay</td></tr>
+  <tr><td>Giữ <span class="key">R1 + ▲/▼</span></td><td>Nâng / hạ thân</td></tr>
+  <tr><td>Giữ <span class="key">Share</span> 2 giây</td><td>Chế độ cầu thang</td></tr>
+  <tr><td><span class="key">L2 + △</span></td><td>Đứng dậy khi ngã</td></tr>
+  <tr><td><span class="key">L2 + X</span></td><td>Vào đế sạc (bánh xe)</td></tr>
+</table>
+
+<h3>Tay cầm VR</h3>
+<table>
+  <tr><td style="width:30%">Grip (ngón giữa)</td><td>Tay robot bám theo — nhả là khóa</td></tr>
+  <tr><td>Grip + Trigger</td><td>Đóng kẹp</td></tr>
+  <tr><td>Grip trái + X / Grip phải + A</td><td>Tay về tư thế khuỷu 90°</td></tr>
+  <tr><td>Grip phải + B</td><td>2 tay về buông thõng</td></tr>
+  <tr><td>Y / B</td><td>Bắt đầu / dừng ghi dữ liệu</td></tr>
+</table>
+
+<!-- ===================================================== -->
+<h2>PHỤ LỤC C — GIẢI THÍCH THUẬT NGỮ</h2>
+<table>
+  <tr><th style="width:28%">Thuật ngữ</th><th>Giải thích</th></tr>
+  <tr><td>Idle</td><td>Trạng thái nghỉ, khớp thả lỏng. Phải về Idle mới đổi được chế độ</td></tr>
+  <tr><td>Homing / Home</td><td>Robot tự về tư thế an toàn (tay buông thõng, hoặc chân ngồi gập)</td></tr>
+  <tr><td>Damping</td><td>Khớp thả lỏng có hãm, tay/chân hạ xuống từ từ</td></tr>
+  <tr><td>Teleop (Teleoperation)</td><td>Điều khiển từ xa: tay robot làm theo tay người qua kính VR</td></tr>
+  <tr><td>Hand Guide / Drag Teaching</td><td>Dạy robot bằng cách cầm tay robot kéo theo động tác</td></tr>
+  <tr><td>Prepare</td><td>Robot chân ở tư thế chuẩn bị, chưa đứng</td></tr>
+  <tr><td>Walk</td><td>Robot chân đang đứng/đi</td></tr>
+  <tr><td>High-Level Dev / Low-Level Dev</td><td>Chế độ cho lập trình viên chạy chương trình và mô hình AI</td></tr>
+  <tr><td>Zero Calibration</td><td>Hiệu chuẩn điểm 0 — robot tự xác định lại vị trí gốc của các khớp</td></tr>
+  <tr><td>E-Stop</td><td>Dừng khẩn cấp</td></tr>
+  <tr><td>Grip / Trigger</td><td>Nút bóp bên cán / nút cò phía trước của tay cầm VR</td></tr>
+  <tr><td>SN</td><td>Số seri robot</td></tr>
+  <tr><td>Firmware</td><td>Phần mềm điều khiển nằm bên trong robot</td></tr>
+</table>
+
+<p class="center"><i>— Hết —</i></p>
+
+</body>
+</html>
