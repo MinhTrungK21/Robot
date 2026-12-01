@@ -1,12 +1,17 @@
 // TEST LED NGO RA - bo MCAH_PDG_V3 (ATmega2560)
 // Arduino IDE: Board = "Arduino Mega or Mega 2560", Serial Monitor 115200 baud, "Both NL & CR".
-// CAN CAP NGUON 12V vao DC-IN (J3): LED71..74 lay dien tu +12V, chi cam USB se KHONG sang.
+//
+// CHI CAM USB (khong can 12V): nhin 3 den LED8 / LED9 / LED10 tren bo:
+//   LED8  (D2)  = tay PHAI dang hut (J91)
+//   LED10 (D5)  = tay TRAI dang hut (J93)
+//   LED9  (D13) = dang thoi nha (J92 hoac J94), sang 0,3 s
+// CO CAP 12V vao DC-IN (J3): them LED71..74 canh J91..J94 sang theo ngo ra that.
 //
 // Lenh (go vao Serial Monitor roi Enter):
-//   H   -> tay PHAI hut : bat J91 (LED71 sang)
-//   N   -> tay PHAI nha : tat J91, J92 loe 0,3 s (LED72 loe)
-//   HL  -> tay TRAI hut : bat J93 (LED73 sang)
-//   NL  -> tay TRAI nha : tat J93, J94 loe 0,3 s (LED74 loe)
+//   H   -> tay PHAI hut : bat J91  -> LED8 sang   (LED71 neu co 12V)
+//   N   -> tay PHAI nha : tat J91, J92 loe 0,3 s  -> LED8 tat, LED9 loe
+//   HL  -> tay TRAI hut : bat J93  -> LED10 sang  (LED73 neu co 12V)
+//   NL  -> tay TRAI nha : tat J93, J94 loe 0,3 s  -> LED10 tat, LED9 loe
 //   (Khoi dong: LED8 -> LED9 -> LED10 nhay 2 vong = code dang chay)
 //   T   -> tu dong: bat lan luot J91 -> J92 -> J93 -> J94, moi cai 1 giay
 //   A   -> doc dien ap do dong tai cua J91..J94 (A2..A5)
@@ -18,7 +23,7 @@
 const int Q_PIN[4]   = { 6, 7, 8, 9 };          // Q1..Q4 -> J91..J94
 const char* Q_TEN[4] = { "J91 (van hut PHAI)", "J92 (van thoi PHAI)",
                          "J93 (van hut TRAI)", "J94 (van thoi TRAI)" };
-const int PIN_LED1   = 2;                       // LED8 in tren bo (net LED1), sang khi chan LOW
+const int LED_R = 2, LED_BLOW = 13, LED_L = 5;  // LED8, LED9, LED10 in tren bo, sang khi chan LOW
 const int LED_BO[3]  = { 2, 13, 5 };            // LED8, LED9, LED10 in tren bo: lay dien +5V, sang khi chan LOW
 const char* LED_TEN[3] = { "LED8 (D2)", "LED9 (D13)", "LED10 (D5)" };
 const unsigned long LOE_MS = 300;               // thoi gian loe van thoi
@@ -28,7 +33,9 @@ bool qOn[4] = { false, false, false, false };
 void datQ(int i, bool on) {
   digitalWrite(Q_PIN[i], on ? LOW : HIGH);      // kich muc THAP
   qOn[i] = on;
-  digitalWrite(PIN_LED1, (qOn[0] || qOn[2]) ? LOW : HIGH);   // LED8 sang khi co tay dang hut
+  digitalWrite(LED_R,    qOn[0] ? LOW : HIGH);              // LED8  = J91 tay phai hut
+  digitalWrite(LED_L,    qOn[2] ? LOW : HIGH);              // LED10 = J93 tay trai hut
+  digitalWrite(LED_BLOW, (qOn[1] || qOn[3]) ? LOW : HIGH);  // LED9  = J92/J94 dang thoi
 }
 
 void inTrangThai() {
@@ -67,11 +74,13 @@ void tuDong() {
   Serial.println("TU DONG: bat lan luot tung ngo ra 1 giay...");
   for (int i = 0; i < 4; i++) {
     datQ(i, true);
-    Serial.print("  "); Serial.print(Q_TEN[i]); Serial.println(" BAT -> nhin LED7" + String(i + 1));
+    const char* denBo[4] = { "LED8", "LED9", "LED10", "LED9" };
+    Serial.print("  "); Serial.print(Q_TEN[i]);
+    Serial.print(" BAT -> "); Serial.print(denBo[i]); Serial.println(" sang (LED7" + String(i + 1) + " neu co 12V)");
     delay(1000);
     datQ(i, false);
   }
-  Serial.println("XONG. Ca 4 LED71..74 phai sang lan luot.");
+  Serial.println("XONG. Thu tu dung: LED8 -> LED9 -> LED10 -> LED9 (co 12V: LED71 -> 72 -> 73 -> 74).");
 }
 
 void setup() {
@@ -111,10 +120,10 @@ void loop() {
   s.toUpperCase();
   if (s.length() == 0) return;
 
-  if      (s == "H"  || s == "HR") hut(0, 1, "OK HUT R  -> LED71 SANG, LED8 SANG");
-  else if (s == "N"  || s == "NR") nha(0, 1, "OK NHA R  -> LED71 tat, LED72 loe");
-  else if (s == "HL")              hut(2, 3, "OK HUT L  -> LED73 SANG");
-  else if (s == "NL")              nha(2, 3, "OK NHA L  -> LED73 tat, LED74 loe");
+  if      (s == "H"  || s == "HR") hut(0, 1, "OK HUT R  -> LED8 SANG (J91)");
+  else if (s == "N"  || s == "NR") nha(0, 1, "OK NHA R  -> LED8 tat, LED9 loe (J92)");
+  else if (s == "HL")              hut(2, 3, "OK HUT L  -> LED10 SANG (J93)");
+  else if (s == "NL")              nha(2, 3, "OK NHA L  -> LED10 tat, LED9 loe (J94)");
   else if (s == "T")               tuDong();
   else if (s == "A")               docDong();
   else if (s == "S")               inTrangThai();

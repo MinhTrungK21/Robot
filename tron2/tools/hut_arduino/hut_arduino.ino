@@ -99,10 +99,14 @@ Tay tay[2] = { {'R', 40, 41, 6, false}, {'L', 38, 39, 5, false} };
 const int PIN_LED = 46;
 const bool LED_ACTIVE_LOW = false;
 #elif defined(ARDUINO_AVR_MEGA2560)
-// Bo MCAH_PDG_V3: Q1..Q4 = D6..D9 (ngo ra J91..J94), S1/S2 = A6/A7, LED1 = D2 (sang khi chan LOW)
+// Bo MCAH_PDG_V3: Q1..Q4 = D6..D9 (ngo ra J91..J94), S1/S2 = A6/A7.
+// 3 den bao (lay dien 5V, sang khi chan LOW -> nhin duoc ca khi chi cam USB):
+//   LED8 (D2)  = tay PHAI dang hut     LED10 (D5) = tay TRAI dang hut     LED9 (D13) = dang thoi nha
 Tay tay[2] = { {'R', 6, 7, A6, false}, {'L', 8, 9, A7, false} };
 const int PIN_LED = 2;
 const bool LED_ACTIVE_LOW = true;
+#define MCAH_3LED 1
+const int LED_R = 2, LED_BLOW = 13, LED_L = 5;
 #define HAS_CURRENT_SENSE 1     // do dong tai qua A2..A5
 #elif defined(ESP32)
 Tay tay[2] = { {'R', 26, 27, 25, false}, {'L', 32, 33, 14, false} };
@@ -131,12 +135,33 @@ void relay(int pin, bool on) {
   digitalWrite(pin, (on ^ RELAY_ACTIVE_LOW) ? HIGH : LOW);
 }
 
+#ifndef MCAH_3LED
+#define MCAH_3LED 0
+#endif
+
+void ledPin(int pin, bool on) {
+  if (pin >= 0) digitalWrite(pin, (on ^ LED_ACTIVE_LOW) ? HIGH : LOW);
+}
+
 void led(bool on) {
-  if (PIN_LED >= 0) digitalWrite(PIN_LED, (on ^ LED_ACTIVE_LOW) ? HIGH : LOW);
+  ledPin(PIN_LED, on);
 }
 
 void capNhatLed() {
+#if MCAH_3LED
+  ledPin(LED_R, tay[0].vacOn);    // LED8: tay phai hut
+  ledPin(LED_L, tay[1].vacOn);    // LED10: tay trai hut
+#else
   led(tay[0].vacOn || tay[1].vacOn);
+#endif
+}
+
+void baoThoi() {                  // bao dang thoi nha trong BLOW_MS
+#if MCAH_3LED
+  ledPin(LED_BLOW, true);  delay(BLOW_MS);  ledPin(LED_BLOW, false);   // LED9
+#else
+  for (int i = 0; i < 3; i++) { led(true); delay(BLOW_MS / 6); led(false); delay(BLOW_MS / 6); }
+#endif
 }
 
 String hut(Tay& t) {
@@ -152,7 +177,7 @@ String nha(Tay& t) {
   t.vacOn = false;
   if (HAS_BLOW_VALVE) {
     relay(t.pinBlow, true);
-    for (int i = 0; i < 3; i++) { led(true); delay(BLOW_MS / 6); led(false); delay(BLOW_MS / 6); }
+    baoThoi();
     relay(t.pinBlow, false);
   }
   capNhatLed();
@@ -297,8 +322,13 @@ void setup() {
     relay(tay[i].pinBlow, false);
     pinMode(tay[i].pinSw, INPUT_PULLUP);
   }
+#if MCAH_3LED
+  const int dens[3] = { LED_R, LED_BLOW, LED_L };
+  for (int i = 0; i < 3; i++) { ledPin(dens[i], false); pinMode(dens[i], OUTPUT); ledPin(dens[i], false); }
+#else
   if (PIN_LED >= 0) pinMode(PIN_LED, OUTPUT);
   led(false);
+#endif
   Serial.begin(115200);
   Serial.setTimeout(50);
   delay(500);
