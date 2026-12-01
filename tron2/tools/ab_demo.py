@@ -59,6 +59,18 @@ def teach(args):
         if cu.get("arm") == arm:
             diem["A"], diem["B"] = cu.get("A"), cu.get("B")
             print(f"Doc lai diem cu: A={fmt(diem['A'])} B={fmt(diem['B'])}")
+    loi = [e for e in (Tron2.check_reach(a, pose[a]["pos"]) for a in ("left", "right")) if e]
+    if loi:
+        print("CANH BAO: lenh movep chi chay khi CA 2 dau tay nam trong vung voi toi (phia truoc than robot):")
+        for e in loi:
+            print("   - " + e)
+        print("Cach dua 2 tay ra truoc ma van o High-Level Dev:")
+        print("   1. Giu Grip tren tay cam VR (robot tam chuyen sang Teleop)")
+        print("   2. Giu Grip trai + X va Grip phai + A -> 2 tay ve tu the khuyu 90 do, cang tay nam ngang")
+        print("   3. Nha het Grip -> robot quay lai High-Level Dev, 2 tay giu nguyen o phia truoc")
+        print("   4. Chay lai: python3 ab_demo.py teach")
+        r.close()
+        return
     print(f"VI TRI CHUAN BI (goc khop hien tai) da ghi nho. Tay dang day: {arm}")
     print(f"Dau tay {arm} dang o {fmt(pose[arm]['pos'])}")
     print("Lenh: x+ x- y+ y- z+ z- | step N | a | b | p | home | q")
