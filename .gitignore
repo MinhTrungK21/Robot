@@ -2,3 +2,6 @@
 /*
 !/tron2/
 !/.gitignore
+
+# Diem day cho ab_demo (rieng tung robot)
+tron2/tools/diem_ab.json
