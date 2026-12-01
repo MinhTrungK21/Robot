@@ -228,6 +228,75 @@ class Tron2:
             self._log(f"      toi noi, sai so {err*1000:.1f} mm")
         return t_total
 
+    # ------------------------------------------------------------ quy dao theo goc khop (servoj)
+    def servoj_path(self, waypoints, speed=0.5, min_seg=1.2, rate=300.0, max_vel=1.2, wait=True):
+        """Chay MUOT qua cac bo goc khop (moi bo 14 gia tri) bang request_servoj `rate` lan/giay,
+        giong cach chuong trinh gap keo cua LimX dieu khien tay. Duong di la spline bac 3:
+        di qua dung tung diem, toc do lien tuc (khong dung giua chung), DUNG HAN o diem dau va cuoi.
+        - waypoints: danh sach bo 14 goc khop. Diem dau nen la goc khop hien tai (ham tu them neu lech).
+        - speed: toc do khop trung binh mong muon (rad/s) de chia thoi gian giua cac diem.
+        - max_vel: neu toc do khop tinh ra vuot muc nay (rad/s) thi KHONG chay, bao loi.
+        Tra ve tong thoi gian (s)."""
+        q_now = self.get_joints()
+        head = q_now[14:16] if len(q_now) >= 16 else [0.0, 0.0]
+        pts = [list(map(float, q_now[:14]))]
+        for w in waypoints:
+            w = [float(v) for v in w[:14]]
+            if max(abs(a - b) for a, b in zip(w, pts[-1])) > 1e-4:
+                pts.append(w)
+        if len(pts) < 2:
+            return 0.0
+        for k, w in enumerate(pts):
+            for i, (j, lo, hi) in enumerate(zip(w, JOINT_MIN, JOINT_MAX)):
+                if not lo <= j <= hi:
+                    raise RobotError(f"servoj_path: diem {k}, khop {i} = {j:.3f} ngoai gioi han [{lo}, {hi}]")
+        # chia thoi gian theo do lech goc lon nhat giua 2 diem lien tiep
+        ts = [0.0]
+        for a, b in zip(pts, pts[1:]):
+            ts.append(ts[-1] + max(min_seg, max(abs(x - y) for x, y in zip(a, b)) / speed))
+        T = ts[-1]
+        if len(pts) == 2:
+            def pos(t):
+                s = min(max(t / T, 0.0), 1.0)
+                s = s * s * s * (10 - 15 * s + 6 * s * s)          # minimum-jerk
+                return [a + (b - a) * s for a, b in zip(pts[0], pts[1])]
+        else:
+            splines = [_clamped_spline(ts, [p[i] for p in pts]) for i in range(14)]
+            def pos(t):
+                return [sp(t) for sp in splines]
+        # kiem tra truoc: gioi han khop va toc do khop tren toan quy dao
+        n = max(2, int(T * rate))
+        prev = pos(0.0)
+        vmax = 0.0
+        for i in range(1, n + 1):
+            cur = pos(T * i / n)
+            for k, (j, lo, hi) in enumerate(zip(cur, JOINT_MIN, JOINT_MAX)):
+                if not lo - 1e-3 <= j <= hi + 1e-3:
+                    raise RobotError(f"servoj_path: quy dao vuot gioi han khop {k} ({j:.3f}) -> giam toc do / them diem")
+            vmax = max(vmax, max(abs(a - b) for a, b in zip(cur, prev)) * n / T)
+            prev = cur
+        if vmax > max_vel:
+            raise RobotError(f"servoj_path: toc do khop dinh {vmax:.2f} rad/s > {max_vel} -> giam --toc-khop")
+        self._log(f"  servoj {len(pts)} diem, {T:.1f} s, {rate:.0f} Hz, toc do khop dinh {vmax:.2f} rad/s")
+        # chay
+        t0 = time.perf_counter()
+        for i in range(1, n + 1):
+            q = pos(T * i / n)
+            self.request("request_servoj", {"q": q + list(head), "filter_ratio": 1.0}, expect_reply=False)
+            if i % 30 == 0:
+                self._drain()
+            dt = t0 + T * i / n - time.perf_counter()
+            if dt > 0:
+                time.sleep(dt)
+        last = pts[-1] + list(head)
+        for _ in range(int(0.2 * rate)):                        # giu diem cuoi 0,2 s
+            self.request("request_servoj", {"q": last, "filter_ratio": 1.0}, expect_reply=False)
+            time.sleep(1.0 / rate)
+        self._drain()
+        if wait:
+            self.wait_joints(pts[-1], tol=0.02, timeout=2.0)
+        return T
+
     def get_servo_pose(self):
         """Vi tri 2 dau tay trong he toa do cua servop (lenh request_get_servo_pose, chua co trong
         tai lieu SDK, lay tu thu vien tron2_env). Tra ve None neu robot khong ho tro."""
@@ -276,6 +345,39 @@ class Tron2:
         self._check("gripper", self.request("request_set_limx_2fclaw_cmd", {
             f"{p}_opening": int(opening), f"{p}_speed": int(speed), f"{p}_force": int(force)}))
         time.sleep(wait_s)
+
+
+def _clamped_spline(ts, ys):
+    """Spline bac 3 di qua (ts[i], ys[i]), van toc = 0 o 2 dau. Tra ve ham f(t)."""
+    n = len(ts) - 1
+    h = [ts[i + 1] - ts[i] for i in range(n)]
+    # he phuong trinh 3 duong cheo cho dao ham bac 2 M[0..n] (clamped: f'(t0) = f'(tn) = 0)
+    a = [0.0] * (n + 1); b = [0.0] * (n + 1); c = [0.0] * (n + 1); d = [0.0] * (n + 1)
+    b[0], c[0], d[0] = 2 * h[0], h[0], 6 * ((ys[1] - ys[0]) / h[0])
+    for i in range(1, n):
+        a[i], b[i], c[i] = h[i - 1], 2 * (h[i - 1] + h[i]), h[i]
+        d[i] = 6 * ((ys[i + 1] - ys[i]) / h[i] - (ys[i] - ys[i - 1]) / h[i - 1])
+    a[n], b[n], d[n] = h[n - 1], 2 * h[n - 1], 6 * (-(ys[n] - ys[n - 1]) / h[n - 1])
+    for i in range(1, n + 1):                                   # khu Thomas
+        m = a[i] / b[i - 1]
+        b[i] -= m * c[i - 1]
+        d[i] -= m * d[i - 1]
+    M = [0.0] * (n + 1)
+    M[n] = d[n] / b[n]
+    for i in range(n - 1, -1, -1):
+        M[i] = (d[i] - c[i] * M[i + 1]) / b[i]
+
+    def f(t):
+        t = min(max(t, ts[0]), ts[-1])
+        i = n - 1
+        for k in range(n):
+            if t <= ts[k + 1]:
+                i = k
+                break
+        hi, x0, x1 = h[i], ts[i + 1] - t, t - ts[i]
+        return (M[i] * x0 ** 3 + M[i + 1] * x1 ** 3) / (6 * hi) \
+            + (ys[i] / hi - M[i] * hi / 6) * x0 + (ys[i + 1] / hi - M[i + 1] * hi / 6) * x1
+    return f
 
 
 def fmt(xyz):

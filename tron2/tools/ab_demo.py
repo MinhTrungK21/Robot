@@ -14,7 +14,8 @@ Robot phai o che do High-Level Dev (den xanh lo). Can file tron2_arm.py cung thu
    Neu 2 tay chua o phia truoc, chuong trinh tu movej ve tu the chuan bi (hoi Enter truoc).
    Go:  x+ x- y+ y- z+ z-   nhich 1 cm theo truc (x: ra truoc, y: sang trai, z: len tren)
         step 2              doi buoc nhich thanh 2 cm (toi da 5)
-        a / b               luu vi tri hien tai lam diem A / diem B
+        a / b               luu diem A / B (toa do + 14 goc khop), roi tu nhac len 5 cm
+                            va luu them diem phia tren (A_tren / B_tren)
         p                   xem vi tri hien tai
         home                ve vi tri chuan bi
         q                   luu file va thoat
@@ -25,6 +26,8 @@ Robot phai o che do High-Level Dev (den xanh lo). Can file tron2_arm.py cung thu
        python3 ab_demo.py run --kep         # mo kep truoc A, dong kep o A, mo kep o B
        python3 ab_demo.py run --lap 3       # lap 3 lan
        python3 ab_demo.py run --muot        # di chuyen muot (servop 100 Hz) thay cho movep
+       python3 ab_demo.py run --khop        # MUOT NHAT: theo goc khop, servoj 300 Hz, lien mach
+   Diem day bang ban cu (chua co goc khop): python3 ab_demo.py hoc-khop
 
 3) Xem cac diem da luu:
        python3 ab_demo.py show
@@ -105,11 +108,15 @@ def teach(args):
         home = r.get_joints()[:14]
         print("Chua co tu the chuan bi da luu -> dung tu the hien tai.")
     pose = r.get_pose()
-    diem = {"arm": arm, "home_joints": home, "quat": pose[arm]["quat"], "A": None, "B": None}
+    diem = {"arm": arm, "home_joints": home, "quat": pose[arm]["quat"], "A": None, "B": None,
+            "cao": args.cao, "khop": {}}
     if cu.get("arm") == arm:
-        diem["A"], diem["B"] = cu.get("A"), cu.get("B")
+        for k in ("A", "B", "A_tren", "B_tren"):
+            diem[k] = cu.get(k)
+        diem["khop"] = cu.get("khop", {})
         if diem["A"] or diem["B"]:
             print(f"Doc lai diem cu: A={fmt(diem['A'])} B={fmt(diem['B'])}")
+    mover = r.servo_arm if args.muot else r.move_arm
     print(f"Tay dang day: {arm}")
     print(f"Dau tay {arm} dang o {fmt(pose[arm]['pos'])}")
     print("Lenh: x+ x- y+ y- z+ z- | step N | a | b | p | home | q")
@@ -128,15 +135,24 @@ def teach(args):
             elif len(lenh) == 2 and lenh[0] in TRUC and lenh[1] in "+-":
                 p = r.get_pose()[arm]["pos"]
                 p[TRUC[lenh[0]]] += buoc if lenh[1] == "+" else -buoc
-                (r.servo_arm if args.muot else r.move_arm)(arm, p, quat=diem["quat"], min_time=1.0)
+                mover(arm, p, quat=diem["quat"], min_time=1.0)
                 print(f"  -> dang o {fmt(r.get_pose()[arm]['pos'])}")
             elif lenh.startswith("step"):
                 cm = float(lenh.split()[1])
                 buoc = min(max(cm, 0.2), 5.0) / 100
             elif lenh in ("a", "b"):
+                ten = lenh.upper()
                 p = r.get_pose()[arm]["pos"]
-                diem[lenh.upper()] = p
-                print(f"  Luu diem {lenh.upper()} = {fmt(p)}")
+                diem[ten] = p
+                diem["khop"][ten] = r.get_joints()[:14]
+                print(f"  Luu diem {ten} = {fmt(p)}  (+ 14 goc khop)")
+                tren = list(p)
+                tren[2] += args.cao
+                print(f"  Tu nhac len {args.cao*100:.0f} cm de luu diem phia tren {ten}...")
+                mover(arm, tren, quat=diem["quat"])
+                diem[ten + "_tren"] = r.get_pose()[arm]["pos"]
+                diem["khop"][ten + "_tren"] = r.get_joints()[:14]
+                print(f"  Luu diem {ten}_tren = {fmt(diem[ten + '_tren'])}  (+ 14 goc khop)")
             elif lenh == "p":
                 print(f"  Tay {arm}: {fmt(r.get_pose()[arm]['pos'])}")
             elif lenh == "home":
@@ -155,7 +171,18 @@ def run(args):
     if not d.get("A") or not d.get("B"):
         sys.exit("Chua day du diem A va B. Chay lai 'teach'.")
     arm, quat, home = d["arm"], d["quat"], d["home_joints"]
+    if args.khop:
+        thieu = [k for k in ("A", "A_tren", "B", "B_tren") if k not in d.get("khop", {})]
+        if thieu:
+            sys.exit(f"Chua co goc khop cua: {', '.join(thieu)}. Chay 'python3 ab_demo.py hoc-khop' "
+                     "(hoac day lai diem bang 'teach').")
     r = Tron2(args.ip)
+    if args.khop:
+        try:
+            run_khop(args, d, r)
+        finally:
+            r.close()
+        return
 
     def buoc(ten):
         if not args.auto:
@@ -203,6 +230,88 @@ def run(args):
         print("\nDa dung theo yeu cau. Tay robot dung tai cho.")
     except RobotError as e:
         print(f"\nLOI: {e}\nDa dung. Kiem tra robot truoc khi chay lai.")
+    finally:
+        r.close()
+
+
+def run_khop(args, d, r):
+    """Chay bang goc khop (servoj 300 Hz, spline lien mach), giong chuong trinh gap keo.
+    3 doan, chi DUNG HAN tai A, B (de kep/tha) va o vi tri chuan bi:
+        hien tai -> chuan bi -> tren A -> A  |  A -> tren A -> tren B -> B  |  B -> tren B -> chuan bi"""
+    arm, home, k = d["arm"], d["home_joints"], d["khop"]
+    doan = [
+        ("chuan bi -> tren A -> A", [home, k["A_tren"], k["A"]]),
+        ("A -> tren A -> tren B -> B", [k["A_tren"], k["B_tren"], k["B"]]),
+        ("B -> tren B -> chuan bi", [k["B_tren"], home]),
+    ]
+    print(f"Che do GOC KHOP: servoj 300 lan/giay, toc do khop {args.toc_khop} rad/s")
+
+    def buoc(ten):
+        if not args.auto:
+            input(f"\n[Enter] de {ten}  (Ctrl+C de dung) ")
+        else:
+            print(f"\n>> {ten}")
+
+    try:
+        for lan in range(args.lap):
+            print(f"\n===== Lan {lan + 1}/{args.lap} =====")
+            if args.kep:
+                r.gripper(arm, 100)
+            for i, (ten, pts) in enumerate(doan):
+                buoc(ten)
+                r.servoj_path(pts, speed=args.toc_khop)
+                if i == 0 and args.kep:
+                    print("  Dong kep")
+                    r.gripper(arm, 0, speed=30, force=args.luc)
+                elif i == 1 and args.kep:
+                    print("  Mo kep")
+                    r.gripper(arm, 100)
+                if i < 2:
+                    ten_diem = "A" if i == 0 else "B"
+                    err = Tron2_dist(r.get_pose()[arm]["pos"], d[ten_diem])
+                    print(f"      tai {ten_diem}: lech {err*1000:.1f} mm so voi diem da day")
+        print("\nXONG.")
+    except KeyboardInterrupt:
+        print("\nDa dung theo yeu cau. Tay robot dung o diem servoj cuoi cung.")
+    except RobotError as e:
+        print(f"\nLOI: {e}\nDa dung. Kiem tra robot truoc khi chay lai.")
+
+
+def Tron2_dist(a, b):
+    return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
+
+
+def hoc_khop(args):
+    """Cho diem A, B da day bang toa do (ban cu): di qua tung diem bang movep va ghi goc khop."""
+    d = doc_diem()
+    if not d.get("A") or not d.get("B"):
+        sys.exit("Chua co diem A, B. Chay 'teach' truoc.")
+    arm, quat, cao = d["arm"], d["quat"], args.cao
+    r = Tron2(args.ip)
+    try:
+        if ngoai_vung(r):
+            ve_chuan_bi(r, d["home_joints"], hoi=True)
+        d.setdefault("khop", {})
+        for ten in ("A", "B"):
+            p = d[ten]
+            tren = [p[0], p[1], p[2] + cao]
+            input(f"\n[Enter] de di toi phia tren {ten} roi ha xuong {ten} (movep, cham)  (Ctrl+C de huy) ")
+            r.move_arm(arm, tren, quat=quat)
+            d[ten + "_tren"] = r.get_pose()[arm]["pos"]
+            d["khop"][ten + "_tren"] = r.get_joints()[:14]
+            r.move_arm(arm, p, quat=quat, speed=0.025)
+            d["khop"][ten] = r.get_joints()[:14]
+            print(f"  Da ghi goc khop tai {ten} va {ten}_tren")
+            r.move_arm(arm, tren, quat=quat, speed=0.025)
+        d["cao"] = cao
+        luu_diem(d)
+        print("Xong. Gio co the chay: python3 ab_demo.py run --khop")
+        input("\n[Enter] de ve tu the chuan bi ")
+        r.movej(d["home_joints"], time_s=5)
+    except KeyboardInterrupt:
+        print("\nDa huy (chua luu).")
+    except RobotError as e:
+        print(f"LOI: {e}")
     finally:
         r.close()
 
@@ -265,9 +374,12 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("teach", help="day diem A, B")
     t.add_argument("--muot", action="store_true", help="nhich tay muot bang servop")
+    t.add_argument("--cao", type=float, default=0.05, help="khi luu A/B: tu nhac len bao nhieu met de luu diem phia tren (mac dinh 0.05)")
     t.add_argument("--arm", choices=["left", "right"], default="right")
     ru = sub.add_parser("run", help="chay CHUAN BI -> A -> B -> CHUAN BI")
     ru.add_argument("--auto", action="store_true", help="khong dung cho Enter")
+    ru.add_argument("--khop", action="store_true", help="chay theo GOC KHOP: servoj 300 Hz, spline lien mach (muot nhat, giong gap keo)")
+    ru.add_argument("--toc-khop", type=float, default=0.5, help="toc do khop trung binh rad/s cho --khop (mac dinh 0.5)")
     ru.add_argument("--muot", action="store_true", help="di chuyen muot: servop 100 Hz, tang/giam toc em (giong chuong trinh gap keo)")
     ru.add_argument("--kep", action="store_true", help="dong kep o A, mo kep o B")
     ru.add_argument("--luc", type=int, default=40, help="luc kep 0-100 (mac dinh 40)")
@@ -275,12 +387,14 @@ def main():
     ru.add_argument("--cao", type=float, default=0.05, help="do cao tiep can phia tren diem, met (mac dinh 0.05)")
     ru.add_argument("--toc-do", type=float, default=0.05, help="toc do dau tay m/s (mac dinh 0.05)")
     sub.add_parser("show", help="xem cac diem da luu")
+    hk = sub.add_parser("hoc-khop", help="ghi goc khop cho diem A, B da day (ban cu chi co toa do)")
+    hk.add_argument("--cao", type=float, default=0.05, help="do cao diem phia tren, met (mac dinh 0.05)")
     sub.add_parser("luu-chuan-bi", help="luu goc khop hien tai lam tu the chuan bi (2 tay o phia truoc)")
     cb = sub.add_parser("chuan-bi", help="movej dua 2 tay ve tu the chuan bi da luu")
     cb.add_argument("--auto", action="store_true", help="khong hoi Enter")
     cb.add_argument("--time", type=float, default=6.0, help="thoi gian di chuyen, giay (mac dinh 6)")
     args = p.parse_args()
-    {"teach": teach, "run": run, "show": show,
+    {"teach": teach, "run": run, "show": show, "hoc-khop": hoc_khop,
      "luu-chuan-bi": luu_chuan_bi, "chuan-bi": chuan_bi}[args.cmd](args)
 
 
