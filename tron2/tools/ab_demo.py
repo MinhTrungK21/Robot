@@ -3,9 +3,15 @@
 
 Robot phai o che do High-Level Dev (den xanh lo). Can file tron2_arm.py cung thu muc.
 
+0) Luu TU THE CHUAN BI (lam 1 lan) - vi lenh movep chi chay khi 2 tay o phia truoc than:
+       Robot o Teleop, giu Grip trai + X va Grip phai + A (2 tay khuyu 90 do), nha Grip, GIU che do Teleop
+       python3 ab_demo.py luu-chuan-bi
+   Sau do chuyen robot sang High-Level Dev (tay ha xuong - binh thuong) va:
+       python3 ab_demo.py chuan-bi          # movej dua 2 tay ra truoc
+
 1) Day diem (nhich tay tung 1 cm bang lenh go):
        python3 ab_demo.py teach --arm right
-   Tu the luc bat dau duoc luu lam VI TRI CHUAN BI.
+   Neu 2 tay chua o phia truoc, chuong trinh tu movej ve tu the chuan bi (hoi Enter truoc).
    Go:  x+ x- y+ y- z+ z-   nhich 1 cm theo truc (x: ra truoc, y: sang trai, z: len tren)
         step 2              doi buoc nhich thanh 2 cm (toi da 5)
         a / b               luu vi tri hien tai lam diem A / diem B
@@ -48,30 +54,62 @@ def luu_diem(d):
 
 
 # ------------------------------------------------------------------ TEACH
+def doc_file_neu_co():
+    if os.path.exists(FILE_DIEM):
+        with open(FILE_DIEM, encoding="utf-8") as f:
+            return json.load(f)
+    return {}
+
+
+def ngoai_vung(r):
+    pose = r.get_pose()
+    return [e for e in (Tron2.check_reach(a, pose[a]["pos"]) for a in ("left", "right")) if e]
+
+
+def huong_dan_luu_chuan_bi():
+    print("Can luu TU THE CHUAN BI (2 tay o phia truoc) truoc. Lam 1 lan:")
+    print("   1. Chuyen robot sang Teleop, giu Grip trai + X va Grip phai + A")
+    print("      -> 2 tay ve tu the khuyu 90 do, cang tay nam ngang. Nha Grip, GIU NGUYEN che do Teleop.")
+    print("   2. Chay: python3 ab_demo.py luu-chuan-bi")
+    print("   3. Chuyen robot sang High-Level Dev (tay se ha xuong - binh thuong).")
+    print("   4. Chay: python3 ab_demo.py chuan-bi   (movej dua 2 tay ra truoc)")
+
+
+def ve_chuan_bi(r, home, hoi=True, time_s=6.0):
+    if hoi:
+        input(f"[Enter] de movej dua 2 tay ve TU THE CHUAN BI ({time_s:.0f} s), Ctrl+C de huy ")
+    r.movej(home, time_s=time_s)
+
+
 def teach(args):
     r = Tron2(args.ip)
     arm = args.arm
-    home = r.get_joints()[:14]
+    cu = doc_file_neu_co()
+    home = cu.get("home_joints")
+    if ngoai_vung(r):
+        if not home:
+            print("CANH BAO: lenh movep chi chay khi CA 2 dau tay nam phia truoc than robot.")
+            huong_dan_luu_chuan_bi()
+            r.close()
+            return
+        print("2 tay chua o phia truoc -> dua ve tu the chuan bi da luu.")
+        ve_chuan_bi(r, home)
+        loi = ngoai_vung(r)
+        if loi:
+            print("Tu the chuan bi da luu van co tay ngoai vung voi toi: " + "; ".join(loi))
+            print("Luu lai tu the khac (dua tay ra xa than hon) bang 'luu-chuan-bi'.")
+            r.close()
+            return
+    if not home:
+        home = r.get_joints()[:14]
+        print("Chua co tu the chuan bi da luu -> dung tu the hien tai.")
     pose = r.get_pose()
     diem = {"arm": arm, "home_joints": home, "quat": pose[arm]["quat"], "A": None, "B": None}
-    if os.path.exists(FILE_DIEM):
-        cu = doc_diem()
-        if cu.get("arm") == arm:
-            diem["A"], diem["B"] = cu.get("A"), cu.get("B")
+    if cu.get("arm") == arm:
+        diem["A"], diem["B"] = cu.get("A"), cu.get("B")
+        if diem["A"] or diem["B"]:
             print(f"Doc lai diem cu: A={fmt(diem['A'])} B={fmt(diem['B'])}")
-    loi = [e for e in (Tron2.check_reach(a, pose[a]["pos"]) for a in ("left", "right")) if e]
-    if loi:
-        print("CANH BAO: lenh movep chi chay khi CA 2 dau tay nam trong vung voi toi (phia truoc than robot):")
-        for e in loi:
-            print("   - " + e)
-        print("Cach dua 2 tay ra truoc ma van o High-Level Dev:")
-        print("   1. Giu Grip tren tay cam VR (robot tam chuyen sang Teleop)")
-        print("   2. Giu Grip trai + X va Grip phai + A -> 2 tay ve tu the khuyu 90 do, cang tay nam ngang")
-        print("   3. Nha het Grip -> robot quay lai High-Level Dev, 2 tay giu nguyen o phia truoc")
-        print("   4. Chay lai: python3 ab_demo.py teach")
-        r.close()
-        return
-    print(f"VI TRI CHUAN BI (goc khop hien tai) da ghi nho. Tay dang day: {arm}")
+    print(f"Tay dang day: {arm}")
     print(f"Dau tay {arm} dang o {fmt(pose[arm]['pos'])}")
     print("Lenh: x+ x- y+ y- z+ z- | step N | a | b | p | home | q")
     buoc = 0.01
@@ -164,6 +202,50 @@ def run(args):
         r.close()
 
 
+def luu_chuan_bi(args):
+    """Doc goc khop hien tai (2 tay dang o phia truoc) va luu lam tu the chuan bi."""
+    r = Tron2(args.ip)
+    try:
+        q = r.get_joints()
+    except RobotError as e:
+        print(f"Khong doc duoc goc khop qua SDK: {e}")
+        print("Thu doc qua ROS 2 (chi de XEM, khong tu luu vi chua chac thu tu khop):")
+        print("   source /opt/ros/foxy/setup.bash && ros2 topic echo /joint_states --once")
+        print("Gui ket qua cho nguoi phu trach de doi chieu thu tu khop.")
+        r.close()
+        return
+    home = q[:14]
+    pose = r.get_pose()
+    print("Goc khop (rad): " + ", ".join(f"{j:.3f}" for j in home))
+    for a in ("left", "right"):
+        loi = Tron2.check_reach(a, pose[a]["pos"])
+        print(f"Dau tay {a}: {fmt(pose[a]['pos'])}  " + ("OK" if not loi else "CANH BAO: " + loi))
+    d = doc_file_neu_co()
+    d["home_joints"] = home
+    d.setdefault("arm", "right")
+    luu_diem(d)
+    print("Da luu TU THE CHUAN BI. Chuyen robot sang High-Level Dev roi chay: python3 ab_demo.py chuan-bi")
+    r.close()
+
+
+def chuan_bi(args):
+    d = doc_file_neu_co()
+    if not d.get("home_joints"):
+        huong_dan_luu_chuan_bi()
+        return
+    r = Tron2(args.ip)
+    try:
+        ve_chuan_bi(r, d["home_joints"], hoi=not args.auto, time_s=args.time)
+        loi = ngoai_vung(r)
+        print("Da ve tu the chuan bi." + ("" if not loi else "  CANH BAO: " + "; ".join(loi)))
+    except KeyboardInterrupt:
+        print("\nDa huy.")
+    except RobotError as e:
+        print(f"LOI: {e}")
+    finally:
+        r.close()
+
+
 def show(args):
     d = doc_diem()
     print(f"Tay: {d['arm']}")
@@ -186,8 +268,13 @@ def main():
     ru.add_argument("--cao", type=float, default=0.05, help="do cao tiep can phia tren diem, met (mac dinh 0.05)")
     ru.add_argument("--toc-do", type=float, default=0.05, help="toc do dau tay m/s (mac dinh 0.05)")
     sub.add_parser("show", help="xem cac diem da luu")
+    sub.add_parser("luu-chuan-bi", help="luu goc khop hien tai lam tu the chuan bi (2 tay o phia truoc)")
+    cb = sub.add_parser("chuan-bi", help="movej dua 2 tay ve tu the chuan bi da luu")
+    cb.add_argument("--auto", action="store_true", help="khong hoi Enter")
+    cb.add_argument("--time", type=float, default=6.0, help="thoi gian di chuyen, giay (mac dinh 6)")
     args = p.parse_args()
-    {"teach": teach, "run": run, "show": show}[args.cmd](args)
+    {"teach": teach, "run": run, "show": show,
+     "luu-chuan-bi": luu_chuan_bi, "chuan-bi": chuan_bi}[args.cmd](args)
 
 
 if __name__ == "__main__":
