@@ -184,21 +184,30 @@ class Tron2:
         """Dua dau tay toi (x,y,z) MUOT: gui request_servop lien tuc `rate` lan/giay theo
         duong tang/giam toc em (minimum-jerk), giong cach thu vien tron2_env cua LimX dieu khien tay.
         Tay kia giu nguyen. Tra ve thoi gian di chuyen (s)."""
-        cur = self.get_pose()
-        start = cur[arm]["pos"]
-        goal = [float(v) for v in xyz]
-        q = list(quat) if quat else cur[arm]["quat"]
+        cur = self.get_pose()                     # he toa do movep (dung cho cac diem da day)
+        goal_move = [float(v) for v in xyz]
         other = "left" if arm == "right" else "right"
-        for a, p in ((arm, goal), (other, cur[other]["pos"])):
+        for a, p in ((arm, goal_move), (other, cur[other]["pos"])):
             err = self.check_reach(a, p)
             if err:
                 raise RobotError("servo bi chan truoc khi gui: " + err)
+        # servop dung he toa do rieng (thu vien tron2_env cua LimX doc vi tri bang request_get_servo_pose).
+        # Do lech giua 2 he roi bu vao, de diem day bang movep van dung duoc.
+        sv = self.get_servo_pose()
+        if sv is None:
+            sv = cur
+        delta = [s - m for s, m in zip(sv[arm]["pos"], cur[arm]["pos"])]
+        if math.dist(delta, [0, 0, 0]) > 0.002:
+            self._log(f"      bu lech he toa do servo: ({delta[0]*1000:+.1f}, {delta[1]*1000:+.1f}, {delta[2]*1000:+.1f}) mm")
+        start = sv[arm]["pos"]
+        goal = [g + d for g, d in zip(goal_move, delta)]
+        q = list(quat) if quat else sv[arm]["quat"]
         dist = math.dist(start, goal)
         t_total = max(min_time, 1.875 * dist / speed)     # 1.875: toc do dinh cua minimum-jerk
         n = max(2, int(t_total * rate))
-        self._log(f"  servo tay {arm} -> {fmt(goal)}  ({dist*100:.1f} cm, {t_total:.1f} s, {rate:.0f} Hz)")
+        self._log(f"  servo tay {arm} -> {fmt(goal_move)}  ({dist*100:.1f} cm, {t_total:.1f} s, {rate:.0f} Hz)")
         key_arm, key_other = f"{arm}_pos", f"{other}_pos"
-        other_pose = list(cur[other]["pos"]) + list(cur[other]["quat"])
+        other_pose = list(sv[other]["pos"]) + list(sv[other]["quat"])
         t0 = time.perf_counter()
         for i in range(1, n + 1):
             s = i / n
@@ -215,9 +224,21 @@ class Tron2:
             time.sleep(1.0 / rate)
         self._drain()
         if wait:
-            err = self.wait_pose(arm, goal, timeout=2.0)
+            err = self.wait_pose(arm, goal_move, timeout=2.0)   # kiem tra trong he toa do movep
             self._log(f"      toi noi, sai so {err*1000:.1f} mm")
         return t_total
+
+    def get_servo_pose(self):
+        """Vi tri 2 dau tay trong he toa do cua servop (lenh request_get_servo_pose, chua co trong
+        tai lieu SDK, lay tu thu vien tron2_env). Tra ve None neu robot khong ho tro."""
+        try:
+            d = self.request("request_get_servo_pose", timeout=2.0)
+        except RobotError:
+            return None
+        if d.get("result") != "success" or "left_position" not in d:
+            return None
+        return {"left": {"pos": list(d["left_position"]), "quat": list(d["left_quat"])},
+                "right": {"pos": list(d["right_position"]), "quat": list(d["right_quat"])}}
 
     def wait_pose(self, arm, xyz, tol=0.005, timeout=3.0, max_err=0.02):
         """Cho dau tay toi gan (x,y,z). SDK khong bao khi toi noi nen phai tu kiem tra.
