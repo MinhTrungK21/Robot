@@ -24,6 +24,7 @@ Robot phai o che do High-Level Dev (den xanh lo). Can file tron2_arm.py cung thu
        python3 ab_demo.py run --auto        # chay lien, khong dung
        python3 ab_demo.py run --kep         # mo kep truoc A, dong kep o A, mo kep o B
        python3 ab_demo.py run --lap 3       # lap 3 lan
+       python3 ab_demo.py run --muot        # di chuyen muot (servop 100 Hz) thay cho movep
 
 3) Xem cac diem da luu:
        python3 ab_demo.py show
@@ -127,7 +128,7 @@ def teach(args):
             elif len(lenh) == 2 and lenh[0] in TRUC and lenh[1] in "+-":
                 p = r.get_pose()[arm]["pos"]
                 p[TRUC[lenh[0]]] += buoc if lenh[1] == "+" else -buoc
-                r.move_arm(arm, p, quat=diem["quat"], min_time=1.0)
+                (r.servo_arm if args.muot else r.move_arm)(arm, p, quat=diem["quat"], min_time=1.0)
                 print(f"  -> dang o {fmt(r.get_pose()[arm]['pos'])}")
             elif lenh.startswith("step"):
                 cm = float(lenh.split()[1])
@@ -162,17 +163,21 @@ def run(args):
         else:
             print(f"\n>> {ten}")
 
+    mv = r.servo_arm if args.muot else r.move_arm      # --muot: servop 100 Hz, tang/giam toc em
+    if args.muot:
+        print("Che do MUOT: gui servop 100 lan/giay")
+
     def toi(ten, xyz):
         buoc(f"dua tay {arm} toi {ten} {fmt(xyz)}")
         tren = list(xyz)
         tren[2] += args.cao                      # tiep can tu phia tren
-        r.move_arm(arm, tren, quat=quat, speed=args.toc_do)
-        r.move_arm(arm, xyz, quat=quat, speed=args.toc_do / 2)
+        mv(arm, tren, quat=quat, speed=args.toc_do)
+        mv(arm, xyz, quat=quat, speed=args.toc_do / 2)
 
     def len_cao(xyz):
         tren = list(xyz)
         tren[2] += args.cao
-        r.move_arm(arm, tren, quat=quat, speed=args.toc_do / 2)
+        mv(arm, tren, quat=quat, speed=args.toc_do / 2)
 
     try:
         for lan in range(args.lap):
@@ -259,9 +264,11 @@ def main():
     p.add_argument("--ip", default="10.192.1.2")
     sub = p.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("teach", help="day diem A, B")
+    t.add_argument("--muot", action="store_true", help="nhich tay muot bang servop")
     t.add_argument("--arm", choices=["left", "right"], default="right")
     ru = sub.add_parser("run", help="chay CHUAN BI -> A -> B -> CHUAN BI")
     ru.add_argument("--auto", action="store_true", help="khong dung cho Enter")
+    ru.add_argument("--muot", action="store_true", help="di chuyen muot: servop 100 Hz, tang/giam toc em (giong chuong trinh gap keo)")
     ru.add_argument("--kep", action="store_true", help="dong kep o A, mo kep o B")
     ru.add_argument("--luc", type=int, default=40, help="luc kep 0-100 (mac dinh 40)")
     ru.add_argument("--lap", type=int, default=1, help="so lan lap")

@@ -161,6 +161,64 @@ class Tron2:
             self._log(f"      toi noi, sai so {err*1000:.1f} mm")
         return t
 
+    # ------------------------------------------------------------ di chuyen muot (servo)
+    def _drain(self):
+        """Doc het tin nhan dang cho (khong chan). Bao loi neu robot gui notify_servo... that bai."""
+        old = self.ws.gettimeout() if hasattr(self.ws, "gettimeout") else None
+        try:
+            if hasattr(self.ws, "settimeout"):
+                self.ws.settimeout(0.0005)
+            while True:
+                try:
+                    msg = self._recv()
+                except Exception:
+                    break
+                t = msg.get("title", "")
+                if t.startswith("notify_servo") and msg.get("data", {}).get("result") not in (None, "success"):
+                    raise RobotError(f"{t}: {msg['data'].get('result')}")
+        finally:
+            if hasattr(self.ws, "settimeout"):
+                self.ws.settimeout(old if old is not None else self.timeout)
+
+    def servo_arm(self, arm, xyz, quat=None, speed=0.05, min_time=1.0, rate=100.0, wait=True):
+        """Dua dau tay toi (x,y,z) MUOT: gui request_servop lien tuc `rate` lan/giay theo
+        duong tang/giam toc em (minimum-jerk), giong cach thu vien tron2_env cua LimX dieu khien tay.
+        Tay kia giu nguyen. Tra ve thoi gian di chuyen (s)."""
+        cur = self.get_pose()
+        start = cur[arm]["pos"]
+        goal = [float(v) for v in xyz]
+        q = list(quat) if quat else cur[arm]["quat"]
+        other = "left" if arm == "right" else "right"
+        for a, p in ((arm, goal), (other, cur[other]["pos"])):
+            err = self.check_reach(a, p)
+            if err:
+                raise RobotError("servo bi chan truoc khi gui: " + err)
+        dist = math.dist(start, goal)
+        t_total = max(min_time, 1.875 * dist / speed)     # 1.875: toc do dinh cua minimum-jerk
+        n = max(2, int(t_total * rate))
+        self._log(f"  servo tay {arm} -> {fmt(goal)}  ({dist*100:.1f} cm, {t_total:.1f} s, {rate:.0f} Hz)")
+        key_arm, key_other = f"{arm}_pos", f"{other}_pos"
+        other_pose = list(cur[other]["pos"]) + list(cur[other]["quat"])
+        t0 = time.perf_counter()
+        for i in range(1, n + 1):
+            s = i / n
+            s = s * s * s * (10 - 15 * s + 6 * s * s)            # minimum-jerk 0 -> 1
+            p = [a + (b - a) * s for a, b in zip(start, goal)]
+            self.request("request_servop", {key_arm: p + q, key_other: other_pose}, expect_reply=False)
+            if i % 10 == 0:
+                self._drain()
+            dt = t0 + i / rate - time.perf_counter()
+            if dt > 0:
+                time.sleep(dt)
+        for _ in range(int(0.2 * rate)):                        # giu diem cuoi 0,2 s cho on dinh
+            self.request("request_servop", {key_arm: goal + q, key_other: other_pose}, expect_reply=False)
+            time.sleep(1.0 / rate)
+        self._drain()
+        if wait:
+            err = self.wait_pose(arm, goal, timeout=2.0)
+            self._log(f"      toi noi, sai so {err*1000:.1f} mm")
+        return t_total
+
     def wait_pose(self, arm, xyz, tol=0.005, timeout=3.0, max_err=0.02):
         """Cho dau tay toi gan (x,y,z). SDK khong bao khi toi noi nen phai tu kiem tra.
         Tra ve sai so (met). Sai so <= tol: dat. Het thoi gian ma sai so <= max_err: canh bao va
