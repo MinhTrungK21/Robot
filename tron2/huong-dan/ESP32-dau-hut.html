@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>Hướng dẫn sử dụng ESP32 điều khiển đầu hút chân không cho TRON 2</title>
+<title>Hướng dẫn điều khiển đầu hút chân không cho TRON 2 (bo MCAH_PDG_V3 / ESP32-S3)</title>
 <style>
   body { font-family: "Times New Roman", serif; font-size: 13pt; line-height: 1.45; max-width: 900px; margin: 30px auto; color: #000; }
   h1 { font-size: 20pt; text-align: center; color: #1f3864; margin-bottom: 4px; }
@@ -22,13 +22,14 @@
 </head>
 <body>
 
-<h1>HƯỚNG DẪN SỬ DỤNG ESP32<br>ĐIỀU KHIỂN ĐẦU HÚT CHÂN KHÔNG CHO ROBOT TRON 2</h1>
-<p class="center"><i>Phiên bản 1.0 — ngày 01/12/2026</i></p>
+<h1>HƯỚNG DẪN ĐIỀU KHIỂN ĐẦU HÚT CHÂN KHÔNG<br>CHO ROBOT TRON 2</h1>
+<p class="center"><i>Bo MCAH_PDG_V3 (ATmega2560 + W5500) hoặc ESP32-S3 — Phiên bản 2.0, ngày 01/12/2026</i></p>
 
 <table>
-  <tr><th style="width:32%">Mục đích</th><td>Dùng cò tay cầm VR của TRON 2 để bật/tắt đầu hút chân không (khí nén) thay cho kẹp LimX</td></tr>
-  <tr><th>Phần cứng điều khiển</th><td>ESP32-S3 (có LED trên board ở GPIO 46)</td></tr>
-  <tr><th>Phần mềm</th><td><code>hut_arduino.ino</code> (nạp vào ESP32), <code>hut.py</code> (chạy trên máy tính robot 10.192.1.4)</td></tr>
+  <tr><th style="width:32%">Mục đích</th><td>Dùng cò tay cầm VR của TRON 2 để bật/tắt đầu hút chân không (khí nén) cho 2 tay robot, thay cho kẹp LimX</td></tr>
+  <tr><th>Phần cứng điều khiển</th><td><b>Bo MCAH_PDG_V3</b> (khuyên dùng) hoặc ESP32-S3</td></tr>
+  <tr><th>Kết nối với robot</th><td><b>Dây LAN</b> (khuyên dùng) hoặc cáp USB</td></tr>
+  <tr><th>Phần mềm</th><td><code>hut_arduino.ino</code> (nạp vào bo, dùng chung cho mọi loại bo), <code>hut.py</code> (chạy trên máy tính robot 10.192.1.4)</td></tr>
   <tr><th>Vị trí file</th><td>Thư mục <code>tron2/tools/</code> trong repo GitHub <code>MinhTrungK21/Robot</code></td></tr>
   <tr><th>Người phụ trách</th><td>..................................................</td></tr>
 </table>
@@ -36,11 +37,12 @@
 <h3>Tình trạng thử nghiệm (01/12/2026)</h3>
 <table>
   <tr><th>Hạng mục</th><th>Kết quả</th></tr>
-  <tr><td>Nạp code vào ESP32-S3, lệnh <code>H</code> / <code>N</code> / <code>?</code> qua Serial Monitor, LED 46</td><td>✅ Đạt</td></tr>
-  <tr><td>Máy tính robot điều khiển ESP32 qua USB (<code>hut.py on / off / state</code>)</td><td>✅ Đạt</td></tr>
-  <tr><td><b>Tay phải:</b> bóp cò VR → hút, nhả cò → nhả (<code>hut.py bridge</code>, quan sát bằng LED 46)</td><td>✅ Đạt</td></tr>
-  <tr><td><b>Tay trái</b> (bản cập nhật hỗ trợ 2 tay)</td><td>⏳ Mới thử bằng mô phỏng, chưa thử trên robot</td></tr>
-  <tr><td>Relay, van điện từ, công tắc chân không thật</td><td>⏳ Chưa lắp</td></tr>
+  <tr><td><b>Bo MCAH_PDG_V3</b> — lệnh qua <b>LAN</b> từ robot, quan sát bằng LED8 / LED9 / LED10 (nguồn USB laptop)</td><td>✅ Đạt</td></tr>
+  <tr><td>ESP32-S3 — lệnh qua USB từ robot, tay phải, bóp cò VR → hút (bản code 1 tay)</td><td>✅ Đạt</td></tr>
+  <tr><td>Bo MCAH_PDG_V3 có nguồn 12 V — ngõ ra J91–J94 / LED71–74</td><td>⏳ Chưa thử (chưa có adapter 12 V)</td></tr>
+  <tr><td>Tay trái bóp cò VR trên robot</td><td>⏳ Chưa thử trên robot</td></tr>
+  <tr><td>ESP32-S3 qua LAN (module W5500 rời)</td><td>⏳ Mới biên dịch, chưa thử</td></tr>
+  <tr><td>Van điện từ, khí nén, công tắc chân không thật</td><td>⏳ Chưa lắp</td></tr>
 </table>
 
 <!-- ===================================================== -->
@@ -54,210 +56,290 @@
                                      hut.py bridge
                                      cò &lt; 40 → gửi "H" (hút)
                                      cò &gt; 60 → gửi "N" (nhả)
-                                            │ cáp USB
+                                            │ dây LAN (TCP 10.192.1.60:5005)  hoặc  cáp USB
                                             ▼
-                                     ESP32-S3 ──► Relay ──► Van điện từ 24 V ──► Đầu hút
-                                     (LED 46 sáng khi đang hút)
+                               Bo MCAH_PDG_V3 / ESP32-S3
+                                            │
+                                            ▼
+                              Ngõ ra MOSFET / relay ──► Van điện từ ──► Đầu hút
 </pre>
 
 <ul>
   <li>Khi điều khiển bằng kính VR, robot liên tục phát ra mức bóp cò của 2 tay trên topic <code>/gripper_command</code> (giá trị 0–100, khoảng 100 lần/giây).</li>
-  <li><code>hut.py</code> đọc giá trị này: bóp cò làm giá trị <b>giảm</b>. Dưới 40 thì hút, trên 60 thì nhả. Ở giữa 40–60 thì giữ nguyên để tay rung không làm van bật tắt liên tục.</li>
-  <li>ESP32 nhận lệnh qua USB và đóng/ngắt relay. Relay cấp 24 V cho van.</li>
+  <li><code>hut.py</code> đọc giá trị này. Bóp cò làm giá trị <b>giảm</b>: dưới 40 thì hút, trên 60 thì nhả. Ở giữa 40–60 thì giữ nguyên, để tay rung không làm van bật tắt liên tục.</li>
+  <li>Bo điều khiển nhận lệnh và bật/tắt van. Khi nhả, van hút đóng và van thổi xì một nhát 0,3 giây để vật rời khỏi giác hút.</li>
   <li>Robot không biết có đầu hút. Robot vẫn nghĩ đang điều khiển kẹp, nên lệnh hút cũng được ghi lại khi thu dữ liệu huấn luyện AI.</li>
 </ul>
 
 <!-- ===================================================== -->
-<h2>2. CHUẨN BỊ</h2>
+<h2>2. CHỌN PHẦN CỨNG</h2>
 
-<h3>2.1 Thiết bị</h3>
 <table>
-  <tr><th>Thiết bị</th><th>Ghi chú</th></tr>
-  <tr><td>Board ESP32-S3</td><td>LED trên board ở GPIO 46</td></tr>
-  <tr><td>Cáp USB-C <b>có truyền dữ liệu</b></td><td>Cáp chỉ có dây sạc sẽ không nạp code được</td></tr>
-  <tr><td>Laptop Windows có Arduino IDE 2.x</td><td>Đã cài gói board <b>esp32</b> (Espressif)</td></tr>
-  <tr><td>Robot TRON 2 cấu hình 2 tay, kính VR PICO</td><td>Để thử với cò tay cầm</td></tr>
-  <tr><td>Module relay 3,3 V, van điện từ 24 V, công tắc chân không</td><td>Chỉ cần khi lắp đầu hút thật</td></tr>
+  <tr><th></th><th><b>Bo MCAH_PDG_V3</b> (ATmega2560)</th><th><b>ESP32-S3</b></th></tr>
+  <tr><td>Chọn Board trong Arduino IDE</td><td>Arduino Mega or Mega 2560</td><td>ESP32S3 Dev Module + <b>USB CDC On Boot: Enabled</b></td></tr>
+  <tr><td>Giao tiếp LAN</td><td>✅ W5500 có sẵn trên bo, cổng RJ45</td><td>✅ Cần module W5500 rời</td></tr>
+  <tr><td>Giao tiếp USB</td><td>✅ chip FT232 → <code>/dev/ttyUSB0</code></td><td>✅ <code>/dev/ttyACM0</code></td></tr>
+  <tr><td>Ngõ ra van</td><td>✅ 4 ngõ ra MOSFET <b>12 V</b> có sẵn (J91–J94), có cầu chì 2 A và diode</td><td>Cần module relay/MOSFET riêng, chịu được tín hiệu 3,3 V</td></tr>
+  <tr><td>Nguồn</td><td>USB 5 V (chỉ phần điều khiển) + <b>12 V DC-IN</b> (cho van)</td><td>USB 5 V + nguồn riêng cho van</td></tr>
+  <tr><td>Đo dòng van (lệnh <code>A</code>)</td><td>✅</td><td>❌</td></tr>
+</table>
+<div class="note">Code <code>hut_arduino.ino</code> dùng chung cho cả hai (và cho ESP32 thường, Arduino Uno — chỉ qua USB). Arduino IDE tự chọn đúng chân theo Board đã chọn, <b>không cần sửa code</b>.</div>
+
+<!-- ===================================================== -->
+<h2>3. BO MCAH_PDG_V3</h2>
+
+<h3>3.1 Các cổng và đèn dùng đến</h3>
+<table>
+  <tr><th>Trên bo</th><th>Chân MCU</th><th>Dùng cho</th></tr>
+  <tr><td><b>J91</b></td><td>D6 (Q1)</td><td>Van hút tay phải</td></tr>
+  <tr><td><b>J92</b></td><td>D7 (Q2)</td><td>Van thổi tay phải</td></tr>
+  <tr><td><b>J93</b></td><td>D8 (Q3)</td><td>Van hút tay trái</td></tr>
+  <tr><td><b>J94</b></td><td>D9 (Q4)</td><td>Van thổi tay trái</td></tr>
+  <tr><td><b>S1</b> / <b>S2</b></td><td>A6 / A7 (có điện trở kéo lên sẵn)</td><td>Công tắc chân không phải / trái (đầu kia nối GND)</td></tr>
+  <tr><td><b>LED8</b></td><td>D2</td><td>Sáng khi tay <b>phải</b> đang hút</td></tr>
+  <tr><td><b>LED10</b></td><td>D5</td><td>Sáng khi tay <b>trái</b> đang hút</td></tr>
+  <tr><td><b>LED9</b></td><td>D13</td><td>Lóe 0,3 s khi <b>thổi nhả</b> (cũng nháy vài lần lúc khởi động — bình thường)</td></tr>
+  <tr><td><b>LED71–74</b></td><td>cạnh J91–J94</td><td>Sáng khi ngõ ra đó bật (<b>chỉ khi có 12 V</b>)</td></tr>
+  <tr><td><b>LED11</b> / <b>LED13</b></td><td>—</td><td>Đèn nguồn: có 12 V / có 5 V</td></tr>
+  <tr><td><b>J3 (DC-IN)</b></td><td>—</td><td>Nguồn 12 V: chân 1 = (+), chân 2 = (−)</td></tr>
+  <tr><td><b>RJ45</b></td><td>W5500 (CS = D53)</td><td>Cáp mạng tới robot</td></tr>
+  <tr><td><b>USB</b></td><td>FT232</td><td>Nạp code, Serial Monitor, cấp nguồn 5 V</td></tr>
 </table>
 
-<h3>2.2 Sơ đồ chân ESP32-S3</h3>
-<table>
-  <tr><th>Chức năng</th><th>Tay phải</th><th>Tay trái</th></tr>
-  <tr><td>Relay van hút</td><td><b>GPIO 40</b></td><td><b>GPIO 38</b></td></tr>
-  <tr><td>Relay van thổi nhả</td><td><b>GPIO 41</b></td><td><b>GPIO 39</b></td></tr>
-  <tr><td>Công tắc chân không (đầu kia nối GND)</td><td><b>GPIO 6</b></td><td><b>GPIO 5</b></td></tr>
-  <tr><td>LED báo trạng thái</td><td colspan="2"><b>GPIO 46</b> — sáng khi có ít nhất 1 tay đang hút, nháy 3 lần khi thổi nhả</td></tr>
-</table>
-<div class="note">
-  <ul>
-    <li>Chỉ dùng 1 tay thì để trống các chân của tay kia.</li>
-    <li>Mức tín hiệu: chân relay ở <b>0 V khi hút</b>, <b>3,3 V khi nghỉ</b>, vì phần lớn module relay bật ở mức thấp. Nếu relay chạy ngược, sửa <code>RELAY_ACTIVE_LOW = false</code> trong code.</li>
-    <li>ESP32-S3 <b>không dùng được</b> GPIO 22–25 (không có) và GPIO 26–32 (nối bộ nhớ flash). Không dùng GPIO 0, 3, 45, 46 cho relay.</li>
-  </ul>
+<h3>3.2 Cách nối van</h3>
+<pre>
+ J9x chân 2 ── +12 V (qua cầu chì 2 A)  ──┐
+                                           VAN 12 V DC
+ J9x chân 1 ── cực D của MOSFET  ─────────┘
+</pre>
+<ul>
+  <li>Van phải là loại <b>12 V DC</b>, dòng dưới 2 A. Cắm 2 dây van thẳng vào chân 1 và chân 2, <b>không cần module relay</b>. Bo đã có diode chống ngược cho cuộn van.</li>
+  <li>Ngõ ra bật khi chân điều khiển ở mức thấp (code đã xử lý). Lúc khởi động, các van ở trạng thái tắt.</li>
+</ul>
+<div class="warn">
+<b>Không cấp 24 V vào DC-IN.</b> Tụ C12 chỉ chịu 25 V, relay RL1 là loại 12 V, cổng MOSFET sẽ bị quá áp → hỏng bo. Muốn dùng nguồn 24 V của robot phải qua mạch hạ áp 24→12 V đủ công suất.
 </div>
 
-<!-- ===================================================== -->
-<h2>3. NẠP CODE VÀO ESP32</h2>
-
-<ol>
-  <li>Mở file <code>tron2\tools\hut_arduino\hut_arduino.ino</code> bằng Arduino IDE.</li>
-  <li>Menu <b>Tools</b>, chọn:
-    <table>
-      <tr><th>Mục</th><th>Giá trị</th></tr>
-      <tr><td>Board</td><td><b>ESP32S3 Dev Module</b></td></tr>
-      <tr><td>USB CDC On Boot</td><td><b>Enabled</b> ← bắt buộc</td></tr>
-      <tr><td>Port</td><td>Cổng COM của ESP32 (VD COM11)</td></tr>
-    </table>
-  </li>
-  <li>Bấm <b>Upload</b> (nút mũi tên →). Nếu báo <i>Failed to connect</i>: giữ nút <b>BOOT</b>, bấm Upload, thấy <i>Connecting...</i> thì nhả BOOT.</li>
-  <li>Nạp xong, nhấn nút <b>RST</b> trên board.</li>
-</ol>
-
-<!-- ===================================================== -->
-<h2>4. THỬ ESP32 TRÊN LAPTOP (SERIAL MONITOR)</h2>
-
-<ol>
-  <li>Mở <b>Serial Monitor</b> (biểu tượng kính lúp góc trên phải), chọn <b>115200 baud</b> và <b>Both NL &amp; CR</b>.</li>
-  <li>Nhấn <b>RST</b> trên board. Phải thấy:
-<pre>ESP-ROM:esp32s3-20210327
-HUT 2 TAY san sang. Lenh: H/N/? (tay phai), HL/NL/?L (tay trai)</pre></li>
-  <li>Gõ từng lệnh rồi Enter:</li>
-</ol>
+<h3>3.3 Nguồn</h3>
 <table>
-  <tr><th>Gõ</th><th>ESP32 trả lời</th><th>LED 46</th></tr>
-  <tr><td><code>H</code> (hoặc <code>HR</code>)</td><td><code>OK HUT R</code></td><td>Sáng</td></tr>
-  <tr><td><code>N</code> (hoặc <code>NR</code>)</td><td><code>OK NHA R</code></td><td>Tắt, nháy 3 lần</td></tr>
-  <tr><td><code>HL</code></td><td><code>OK HUT L</code></td><td>Sáng</td></tr>
-  <tr><td><code>NL</code></td><td><code>OK NHA L</code></td><td>Tắt, nháy 3 lần</td></tr>
-  <tr><td><code>?</code> / <code>?L</code></td><td><code>VAC 0</code></td><td>—</td></tr>
-  <tr><td><code>?</code> khi nối dây GPIO 6 → GND</td><td><code>VAC 1</code></td><td>— (giả lập "đã hút chắc vật")</td></tr>
+  <tr><th>Cấp nguồn</th><th>Chạy được</th></tr>
+  <tr><td>Chỉ USB (laptop hoặc robot)</td><td>Vi điều khiển, W5500 (LAN), LED8/9/10 — <b>đủ để thử toàn bộ phần điều khiển</b>. Van <b>không</b> chạy, LED71–74 không sáng</td></tr>
+  <tr><td>12 V vào DC-IN (adapter 12 V ≥ 3 A)</td><td>Tất cả, kể cả van. Khi lắp cố định chỉ cần <b>dây 12 V + cáp LAN</b></td></tr>
 </table>
-<div class="warn"><b>Đóng Serial Monitor</b> trước khi rút ESP32 sang robot hoặc trước khi nạp code lại. Serial Monitor đang giữ cổng COM.</div>
 
 <!-- ===================================================== -->
-<h2>5. CÀI ĐẶT TRÊN ROBOT (LÀM 1 LẦN)</h2>
+<h2>4. ESP32-S3</h2>
+<table>
+  <tr><th>Chức năng</th><th>Tay phải</th><th>Tay trái</th></tr>
+  <tr><td>Relay van hút</td><td>GPIO 40</td><td>GPIO 38</td></tr>
+  <tr><td>Relay van thổi</td><td>GPIO 41</td><td>GPIO 39</td></tr>
+  <tr><td>Công tắc chân không (đầu kia nối GND)</td><td>GPIO 6</td><td>GPIO 5</td></tr>
+  <tr><td>LED báo</td><td colspan="2">GPIO 46 — sáng khi có tay đang hút, nháy 3 lần khi thổi</td></tr>
+  <tr><td>Module W5500 rời (nếu dùng LAN)</td><td colspan="2">SCK 12, MOSI 11, MISO 13, CS 10, INT 9, RST 14, nguồn 3,3 V/GND</td></tr>
+</table>
+<ul>
+  <li>Chân relay ở <b>0 V khi hút</b>, 3,3 V khi nghỉ. Relay chạy ngược thì sửa <code>RELAY_ACTIVE_LOW = false</code>.</li>
+  <li>ESP32-S3 <b>không dùng</b> GPIO 22–25 (không có) và GPIO 26–32 (nối flash). Không dùng GPIO 0, 3, 45, 46 cho relay.</li>
+</ul>
 
+<!-- ===================================================== -->
+<h2>5. NẠP CODE</h2>
 <ol>
-  <li><b>Laptop nối Wi-Fi robot</b> <code>TRON2A_..._5G</code>, mật khẩu <code>12345678</code>.</li>
-  <li><b>Chép script lên robot</b> — mở PowerShell trên laptop:
-<pre>scp D:\ALTA\robot\tron2\tools\hut.py guest@10.192.1.4:~/</pre>
-  Mật khẩu <code>123456</code>.</li>
-  <li><b>Cắm ESP32</b> vào cổng USB của module máy tính robot (10.192.1.4).</li>
-  <li><b>Đăng nhập robot:</b>
-<pre>ssh guest@10.192.1.4</pre>
-  Khi menu hỏi môi trường ROS, gõ <b>2</b> (ROS 2) rồi Enter.</li>
-  <li><b>Tìm cổng ESP32:</b>
-<pre>ls /dev/ttyACM* /dev/ttyUSB*</pre>
-  Thường là <code>/dev/ttyACM0</code>.</li>
-  <li><b>Cấp quyền dùng cổng USB</b>, xong <b>đăng xuất và SSH vào lại</b>:
-<pre>sudo usermod -aG dialout $USER
-exit</pre></li>
-  <li><b>Cài thư viện</b> (nếu chưa có):
-<pre>python3 -c "import serial" || pip3 install --user pyserial</pre></li>
+  <li>Mở <code>tron2\tools\hut_arduino\hut_arduino.ino</code> bằng Arduino IDE.</li>
+  <li><b>Tools → Board</b>: chọn theo bảng mục 2. ESP32-S3 nhớ bật <b>USB CDC On Boot: Enabled</b>.</li>
+  <li><b>Tools → Port</b>: chọn cổng COM của bo → bấm <b>Upload</b>.<br>
+      ESP32-S3 báo <i>Failed to connect</i>: giữ nút <b>BOOT</b>, bấm Upload, thấy <i>Connecting...</i> thì nhả BOOT.</li>
+  <li>Mở <b>Serial Monitor</b> (115200 baud, Both NL &amp; CR), nhấn reset trên bo. Phải thấy:
+<pre>HUT 2 TAY san sang. Lenh: H/N/? (tay phai), HL/NL/?L (tay trai), IP
+LAN: W5500 OK  IP 10.192.1.60  cong 5005</pre>
+  Dòng <code>LAN: ...</code> chỉ có trên bo có W5500.</li>
 </ol>
 
+<h3>5.1 Đổi địa chỉ IP (nếu cần)</h3>
+<p>Mặc định bo dùng IP <b>10.192.1.60</b>, cổng <b>5005</b>. Sửa ở phần <b>CAI DAT MANG</b> đầu file:</p>
+<pre>#define LAN_IP  10, 192, 1, 60</pre>
+<ul>
+  <li><b>Trước khi dùng một IP</b>, từ robot chạy <code>ping -c 3 10.192.1.60</code> khi bo <b>chưa cắm</b>: không có trả lời = IP còn trống.</li>
+  <li>Dùng <b>2 bo cùng lúc</b> trong mạng robot: mỗi bo một IP khác nhau (VD <code>10.192.1.61</code>). Bo MCAH còn phải đổi <code>macAddr</code> (số cuối) cho khác nhau.</li>
+</ul>
+
 <!-- ===================================================== -->
-<h2>6. SỬ DỤNG HẰNG NGÀY</h2>
+<h2>6. THỬ TRÊN LAPTOP (SERIAL MONITOR)</h2>
+<table>
+  <tr><th>Gõ</th><th>Trả lời</th><th>Bo MCAH</th><th>ESP32-S3</th></tr>
+  <tr><td><code>H</code> (= <code>HR</code>)</td><td><code>OK HUT R</code></td><td>LED8 sáng (+ LED71 nếu có 12 V)</td><td>LED 46 sáng</td></tr>
+  <tr><td><code>N</code> (= <code>NR</code>)</td><td><code>OK NHA R</code></td><td>LED8 tắt, LED9 lóe</td><td>LED 46 nháy rồi tắt</td></tr>
+  <tr><td><code>HL</code></td><td><code>OK HUT L</code></td><td>LED10 sáng (+ LED73)</td><td>LED 46 sáng</td></tr>
+  <tr><td><code>NL</code></td><td><code>OK NHA L</code></td><td>LED10 tắt, LED9 lóe</td><td>LED 46 nháy rồi tắt</td></tr>
+  <tr><td><code>?</code> / <code>?L</code></td><td><code>VAC 0</code> / <code>VAC 1</code></td><td colspan="2">Nối chân công tắc (S1/S2 hoặc GPIO 6/5) xuống GND → <code>VAC 1</code></td></tr>
+  <tr><td><code>IP</code></td><td><code>IP 10.192.1.60</code></td><td colspan="2">Xem địa chỉ LAN (<code>IP NONE</code> nếu chưa có mạng)</td></tr>
+  <tr><td><code>A</code></td><td><code>ADC J91=...mV ...</code></td><td>Điện áp đo dòng của 4 ngõ ra (cần 12 V)</td><td>—</td></tr>
+</table>
+<div class="note">Chỉ muốn kiểm tra đèn của bo MCAH: nạp <code>tools/test_mcah_led/test_mcah_led.ino</code>. Ngoài các lệnh trên còn có <code>T</code> (bật lần lượt 4 ngõ ra), <code>S</code> (trạng thái), <code>X</code> (tắt hết). Xong nhớ nạp lại <code>hut_arduino.ino</code>.</div>
+<div class="warn"><b>Đóng Serial Monitor</b> trước khi dùng bo với robot. Mỗi lần Serial Monitor mở cổng, bo sẽ khởi động lại.</div>
 
-<h3>6.1 Kiểm tra nhanh ESP32 từ robot</h3>
-<pre>python3 hut.py --port /dev/ttyACM0 on       # tay phải hút  → LED sáng
-python3 hut.py --port /dev/ttyACM0 off      # tay phải nhả  → LED nháy rồi tắt
-python3 hut.py --port /dev/ttyACM0 state    # đọc công tắc chân không</pre>
-<p>Kết quả đúng:</p>
-<pre>Tay PHAI hut: OK HUT R
-Tay PHAI nha: OK NHA R
-Tay PHAI: KHONG co chan khong</pre>
+<!-- ===================================================== -->
+<h2>7. CÀI ĐẶT TRÊN ROBOT</h2>
 
-<h3>6.2 Điều khiển đầu hút bằng cò tay cầm VR</h3>
+<h3>7.1 Chép script lên robot (trên laptop)</h3>
+<ol>
+  <li>Laptop nối Wi-Fi robot <code>TRON2A_..._5G</code>, mật khẩu <code>12345678</code>.</li>
+  <li>Mở <b>PowerShell trên laptop</b> (không phải cửa sổ SSH):
+<pre>scp D:\ALTA\robot\tron2\tools\hut.py guest@10.192.1.4:~/</pre>
+  Mật khẩu <code>123456</code> (gõ không hiện ký tự). Kết quả đúng: <code>hut.py  100%</code>.</li>
+  <li>Mỗi lần sửa <code>hut.py</code> trên laptop thì chạy lại lệnh này.</li>
+</ol>
+
+<h3>7.2 Đăng nhập robot</h3>
+<pre>ssh guest@10.192.1.4</pre>
+<p>Mật khẩu <code>123456</code>. Menu chọn ROS hiện ra thì gõ <b>2</b> (ROS 2) rồi Enter. Thoát: gõ <code>exit</code>.</p>
+
+<h3>7.3 Chỉ khi dùng USB (làm 1 lần)</h3>
+<pre>sudo usermod -aG dialout $USER     # rồi exit và SSH vào lại
+python3 -c "import serial" || pip3 install --user pyserial
+ls /dev/ttyUSB* /dev/ttyACM*       # bo MCAH: /dev/ttyUSB0, ESP32-S3: /dev/ttyACM0</pre>
+<p>Dùng LAN thì <b>không cần</b> bước này.</p>
+
+<!-- ===================================================== -->
+<h2>8. SỬ DỤNG VỚI ROBOT</h2>
+
+<h3>8.1 Qua LAN (khuyên dùng)</h3>
+<ol>
+  <li>Cấp nguồn cho bo: USB laptop (thử nghiệm) hoặc 12 V DC-IN (dùng thật).</li>
+  <li>Cắm <b>cáp mạng</b> từ cổng RJ45 của bo vào <b>cổng LAN của robot</b> (trên thân robot hoặc trên module máy tính). Đèn trên cổng RJ45 sáng/nháy.</li>
+  <li>Trên robot:
+<pre>ping -c 3 10.192.1.60                                 # phải có trả lời
+python3 hut.py --host 10.192.1.60 on                  # tay phải hút  → LED8 sáng
+python3 hut.py --host 10.192.1.60 off                 # tay phải nhả  → LED8 tắt, LED9 lóe
+python3 hut.py --host 10.192.1.60 on --side left      # tay trái hút  → LED10 sáng
+python3 hut.py --host 10.192.1.60 off --side both     # nhả cả 2 tay</pre></li>
+</ol>
+<div class="note">Laptop đang nối Wi-Fi robot cũng có thể gửi lệnh trực tiếp (không cần SSH), nếu Wi-Fi và cổng LAN của robot thông nhau:
+<pre>cd D:\ALTA\robot\tron2\tools
+python hut.py --host 10.192.1.60 on</pre></div>
+
+<h3>8.2 Qua USB</h3>
+<p>Cắm USB của bo vào máy tính robot, dùng <code>--port</code> thay cho <code>--host</code>:</p>
+<pre>python3 hut.py on                          # bo MCAH (/dev/ttyUSB0 là mặc định)
+python3 hut.py --port /dev/ttyACM0 on      # ESP32-S3</pre>
+
+<h3>8.3 Điều khiển bằng cò tay cầm VR</h3>
 <ol>
   <li>Chuyển robot sang <b>Teleop</b>: tay cầm có màn hình bấm <span class="key">L1 + □</span> → <code>Idle</code> → <span class="key">R1 + ►</span> đến <b>Teleop</b> + <b>Active</b>.</li>
   <li>Đeo kính VR, mở app <b>Limx_teleop</b>, kết nối <code>10.192.1.2</code>.</li>
-  <li>Trên SSH:
-<pre>source /opt/ros/foxy/setup.bash      # nếu chưa chọn 2 ở menu đăng nhập
-python3 hut.py --port /dev/ttyACM0 bridge</pre></li>
-  <li>Giữ <b>Grip</b>, bóp <b>cò</b> → đầu hút bên đó hút (LED sáng). Nhả cò → nhả (LED nháy rồi tắt).</li>
-  <li>Dừng: nhấn <b>Ctrl+C</b>. Van <b>giữ nguyên</b> trạng thái cuối để vật không rơi.</li>
+  <li>Trên robot:
+<pre>source /opt/ros/foxy/setup.bash          # nếu chưa chọn 2 ở menu đăng nhập
+python3 hut.py --host 10.192.1.60 bridge  # qua LAN
+python3 hut.py bridge                     # hoặc qua USB (bo MCAH)</pre></li>
+  <li>Giữ <b>Grip</b> rồi bóp / nhả <b>cò</b>:</li>
 </ol>
+<table>
+  <tr><th>Thao tác</th><th>Màn hình <code>hut.py</code></th><th>Bo MCAH</th><th>Van (khi đã lắp)</th></tr>
+  <tr><td>Bóp cò phải</td><td><code>PHAI co= 3x.x -&gt; HUT  OK HUT R</code></td><td>LED8 sáng (+ LED71)</td><td>Van hút phải mở → hút vật</td></tr>
+  <tr><td>Nhả cò phải</td><td><code>PHAI co= 6x.x -&gt; NHA  OK NHA R</code></td><td>LED8 tắt, LED9 lóe (+ LED72)</td><td>Van hút đóng, van thổi xì → nhả vật</td></tr>
+  <tr><td>Bóp cò trái</td><td><code>TRAI ... -&gt; HUT  OK HUT L</code></td><td>LED10 sáng (+ LED73)</td><td>Van hút trái mở</td></tr>
+  <tr><td>Nhả cò trái</td><td><code>TRAI ... -&gt; NHA  OK NHA L</code></td><td>LED10 tắt, LED9 lóe (+ LED74)</td><td>Van hút đóng, van thổi xì</td></tr>
+  <tr><td>Bóp nửa chừng (40–60)</td><td>không in gì</td><td colspan="2">Giữ nguyên trạng thái</td></tr>
+</table>
+<p>Dừng: <b>Ctrl+C</b>. Van <b>giữ nguyên</b> trạng thái cuối để vật không rơi. Kết thúc thì chạy <code>hut.py ... off --side both</code>. Nếu kẹp LimX vẫn gắn trên robot, nó vẫn đóng/mở cùng lúc với van.</p>
 
-<p>Kết quả thử nghiệm tay phải ngày 01/12/2026 (mỗi lần bóp/nhả chỉ ra đúng 1 lệnh):</p>
+<p>Kết quả thử nghiệm tay phải (ESP32-S3, bản code 1 tay) — mỗi lần bóp/nhả chỉ ra đúng 1 lệnh:</p>
 <pre>Hut khi co &lt; 40.0, nha khi co &gt; 60.0
 co=  0.0 -&gt; HUT  OK HUT
 co= 63.0 -&gt; NHA  OK NHA
 co= 39.0 -&gt; HUT  OK HUT
-co= 67.0 -&gt; NHA  OK NHA
-co= 35.0 -&gt; HUT  OK HUT</pre>
+co= 67.0 -&gt; NHA  OK NHA</pre>
 
-<h3>6.3 Bảng lệnh hut.py</h3>
+<h3>8.4 Bảng lệnh hut.py</h3>
 <table>
   <tr><th>Lệnh</th><th>Tác dụng</th></tr>
+  <tr><td><code>--host 10.192.1.60</code> (đặt trước lệnh)</td><td>Gửi lệnh qua LAN</td></tr>
+  <tr><td><code>--port /dev/ttyACM0</code> (đặt trước lệnh)</td><td>Gửi lệnh qua USB (mặc định <code>/dev/ttyUSB0</code>)</td></tr>
+  <tr><td><code>--dry-run</code> (đặt trước lệnh)</td><td>Chạy thử không cần bo, chỉ in lệnh</td></tr>
   <tr><td><code>bridge</code></td><td>Cò VR điều khiển đầu hút, cả 2 tay (mặc định)</td></tr>
   <tr><td><code>bridge --side right</code> / <code>--side left</code></td><td>Chỉ 1 tay</td></tr>
   <tr><td><code>bridge --release-on-exit</code></td><td>Tự nhả khi tắt chương trình</td></tr>
   <tr><td><code>bridge --on-below 30 --off-above 70</code></td><td>Đổi ngưỡng (khi van bật tắt liên tục do tay rung)</td></tr>
   <tr><td><code>bridge --invert</code></td><td>Đảo chiều (nếu bóp cò làm giá trị tăng)</td></tr>
   <tr><td><code>on</code> / <code>off</code> / <code>state</code> + <code>--side left|right|both</code></td><td>Hút / nhả / đọc công tắc bằng tay (mặc định tay phải)</td></tr>
-  <tr><td><code>watch</code></td><td>Xem giá trị cò 2 tay, nhỏ nhất, lớn nhất (không điều khiển van)</td></tr>
-  <tr><td><code>--dry-run</code> (đặt trước lệnh)</td><td>Chạy thử không cần ESP32, chỉ in lệnh ra màn hình</td></tr>
-  <tr><td><code>--port /dev/ttyACM0</code> (đặt trước lệnh)</td><td>Cổng USB của ESP32. Mặc định <code>/dev/ttyUSB0</code></td></tr>
+  <tr><td><code>watch</code></td><td>Xem giá trị cò 2 tay (không điều khiển van)</td></tr>
 </table>
 
 <!-- ===================================================== -->
-<h2>7. XỬ LÝ SỰ CỐ</h2>
+<h2>9. XỬ LÝ SỰ CỐ</h2>
 <table>
   <tr><th style="width:38%">Hiện tượng</th><th>Cách xử lý</th></tr>
-  <tr><td>Windows báo <i>Unknown USB Device (Device Descriptor Request Failed)</i>, không có cổng COM</td><td>Đổi cáp USB có truyền dữ liệu; đổi sang cổng USB-C còn lại trên board; giữ BOOT, nhấn rồi nhả RST, nhả BOOT; thử laptop khác (ngày 01/12 phải đổi laptop mới nạp được)</td></tr>
-  <tr><td>Serial Monitor chỉ hiện <code>ESP-ROM:esp32s3-...</code>, gõ lệnh không thấy gì</td><td><b>Tools → USB CDC On Boot → Enabled</b>, nạp lại, nhấn RST</td></tr>
-  <tr><td>Serial Monitor hiện <code>waiting for download</code></td><td>Board đang ở chế độ nạp code. Nhấn RST, <b>không</b> giữ BOOT</td></tr>
-  <tr><td>LED sáng ngược (tắt khi hút)</td><td>Sửa <code>LED_ACTIVE_LOW = true</code>, nạp lại</td></tr>
-  <tr><td><code>Permission denied: /dev/ttyACM0</code></td><td>Chạy <code>sudo usermod -aG dialout $USER</code>, đăng xuất, SSH vào lại</td></tr>
-  <tr><td><code>Khong mo duoc /dev/ttyACM0</code></td><td>Sai tên cổng → <code>ls /dev/ttyACM* /dev/ttyUSB*</code>; Serial Monitor trên laptop còn mở (nếu ESP32 đang cắm laptop)</td></tr>
-  <tr><td><code>Thieu thu vien pyserial</code></td><td><code>pip3 install --user pyserial</code></td></tr>
-  <tr><td><code>Chua nap ROS 2</code> hoặc <code>ros2: command not found</code></td><td><code>source /opt/ros/foxy/setup.bash</code>, hoặc chọn <b>2</b> ở menu khi đăng nhập</td></tr>
+  <tr><td colspan="2"><b>Nạp code / Serial</b></td></tr>
+  <tr><td>Windows báo <i>Unknown USB Device (Device Descriptor Request Failed)</i></td><td>Đổi cáp USB có truyền dữ liệu; đổi cổng USB-C khác trên board; thử laptop khác</td></tr>
+  <tr><td>ESP32-S3: Serial chỉ hiện <code>ESP-ROM:...</code></td><td><b>Tools → USB CDC On Boot → Enabled</b>, nạp lại</td></tr>
+  <tr><td>Bo MCAH: không thấy cổng COM</td><td>Cài driver FTDI cho chip FT232</td></tr>
+  <tr><td colspan="2"><b>LAN</b></td></tr>
+  <tr><td>Serial báo <code>LAN: KHONG tim thay W5500</code></td><td>Bo MCAH: chưa nạp bản code mới (CS = D53). ESP32-S3: kiểm tra dây SPI, nguồn W5500</td></tr>
+  <tr><td>Đèn trên cổng RJ45 không sáng</td><td>Cáp lỏng/hỏng; thử cổng LAN khác trên robot</td></tr>
+  <tr><td><code>ping 10.192.1.60</code> không trả lời</td><td>Chờ 5–10 s sau khi cắm cáp; nhấn reset bo; gõ <code>IP</code> trong Serial Monitor để xem IP thật</td></tr>
+  <tr><td><code>Khong ket noi duoc 10.192.1.60:5005</code> (ping được)</td><td>Bo đang chạy chương trình test → nạp lại <code>hut_arduino.ino</code></td></tr>
+  <tr><td>Bo thỉnh thoảng tự khởi động lại</td><td>Đóng Serial Monitor trên laptop</td></tr>
+  <tr><td colspan="2"><b>USB</b></td></tr>
+  <tr><td><code>Permission denied: /dev/ttyUSB0</code></td><td><code>sudo usermod -aG dialout $USER</code>, đăng xuất, SSH vào lại</td></tr>
+  <tr><td><code>Khong mo duoc /dev/ttyUSB0</code></td><td>Sai tên cổng → <code>ls /dev/ttyUSB* /dev/ttyACM*</code>, dùng <code>--port</code></td></tr>
+  <tr><td colspan="2"><b>Đèn / van (bo MCAH)</b></td></tr>
+  <tr><td>Chỉ 1 đèn sáng (LED13), LED71–74 không sáng</td><td>Chỉ có nguồn USB. LED71–74 và van cần <b>12 V vào DC-IN</b>. Khi chỉ có USB thì nhìn LED8/9/10</td></tr>
+  <tr><td>Có 12 V, 1 ngõ ra không sáng</td><td>Cầu chì của ngõ ra đó (F11–F14) đứt</td></tr>
+  <tr><td>LED7x sáng nhưng van không chạy</td><td>Van chưa nối đúng chân 1/2, hoặc không phải van 12 V. Lệnh <code>A</code> không đổi = van đứt dây</td></tr>
+  <tr><td colspan="2"><b>Cò VR</b></td></tr>
+  <tr><td><code>Chua nap ROS 2</code> / <code>ros2: command not found</code></td><td><code>source /opt/ros/foxy/setup.bash</code>, hoặc chọn <b>2</b> ở menu khi đăng nhập</td></tr>
   <tr><td><code>[canh bao] ... khong nhan /gripper_command</code></td><td>Robot chưa ở Teleop, kính VR chưa kết nối, hoặc chưa giữ Grip</td></tr>
   <tr><td>Bóp cò thì nhả, nhả cò thì hút</td><td>Thêm <code>--invert</code></td></tr>
-  <tr><td>Van bật tắt liên tục</td><td>Nới ngưỡng: <code>--on-below 30 --off-above 70</code></td></tr>
-  <tr><td>Relay chạy ngược (bật khi <code>off</code>)</td><td>Sửa <code>RELAY_ACTIVE_LOW = false</code> trong code ESP32, nạp lại</td></tr>
+  <tr><td>Van bật tắt liên tục</td><td><code>--on-below 30 --off-above 70</code></td></tr>
 </table>
 
 <!-- ===================================================== -->
-<h2>8. AN TOÀN</h2>
+<h2>10. AN TOÀN</h2>
 <ul>
-  <li>Mất khí nén, mất điện hoặc rút cáp USB thì <b>vật đang hút có thể rơi</b>. Thử với vật nhẹ, ở độ cao thấp.</li>
-  <li>Tắt <code>bridge</code> (Ctrl+C) thì van <b>giữ nguyên</b> trạng thái cuối. Nhớ chạy <code>hut.py off --side both</code> khi kết thúc.</li>
-  <li>Tắt nguồn robot và nguồn 24 V trước khi đấu nối relay, van.</li>
-  <li>Van 24 V là cuộn cảm: dùng module relay có diode chống ngược, hoặc MOSFET kèm diode.</li>
+  <li>Bo MCAH: chỉ cấp <b>12 V</b> vào DC-IN, chỉ dùng <b>van 12 V</b>. Kiểm tra cực tính trước khi cắm.</li>
+  <li>Tắt nguồn trước khi đấu nối van.</li>
+  <li>Mất khí nén, mất điện hoặc rút cáp thì <b>vật đang hút có thể rơi</b>. Thử với vật nhẹ, ở độ cao thấp.</li>
+  <li>Tắt <code>bridge</code> (Ctrl+C) thì van <b>giữ nguyên</b> trạng thái cuối. Nhớ chạy <code>off --side both</code> khi kết thúc.</li>
   <li>Trước khi tháo kẹp LimX để lắp đầu hút: hỏi LimX xem robot có báo lỗi khi thiếu kẹp không.</li>
 </ul>
 
 <!-- ===================================================== -->
-<h2>PHỤ LỤC — GIAO THỨC LỆNH ESP32</h2>
-<p>USB Serial, 115200 baud, mỗi lệnh một dòng (kết thúc bằng xuống dòng). Không ghi tay thì mặc định là tay phải.</p>
+<h2>PHỤ LỤC — THAM KHẢO</h2>
+
+<h3>Giao thức lệnh</h3>
+<p>USB Serial 115200 baud, hoặc TCP cổng 5005 qua LAN. Mỗi lệnh một dòng. Không ghi tay thì mặc định tay phải.</p>
 <table>
   <tr><th>Lệnh</th><th>Ý nghĩa</th><th>Trả lời</th></tr>
   <tr><td><code>H</code>, <code>HR</code> / <code>HL</code></td><td>Hút tay phải / trái</td><td><code>OK HUT R</code> / <code>OK HUT L</code></td></tr>
   <tr><td><code>N</code>, <code>NR</code> / <code>NL</code></td><td>Nhả (đóng van hút, mở van thổi 0,3 s)</td><td><code>OK NHA R</code> / <code>OK NHA L</code></td></tr>
   <tr><td><code>?</code>, <code>?R</code> / <code>?L</code></td><td>Đọc công tắc chân không</td><td><code>VAC 1</code> (đã hút chắc) / <code>VAC 0</code></td></tr>
+  <tr><td><code>IP</code></td><td>Xem địa chỉ LAN</td><td><code>IP 10.192.1.60</code> / <code>IP NONE</code></td></tr>
+  <tr><td><code>A</code></td><td>Đo dòng 4 ngõ ra (chỉ bo MCAH)</td><td><code>ADC J91=...mV J92=... J93=... J94=...</code></td></tr>
   <tr><td>Lệnh khác</td><td></td><td><code>ERR</code></td></tr>
 </table>
 
-<h3>Các thông số chỉnh trong code ESP32</h3>
+<h3>Thông số chỉnh trong code</h3>
 <table>
   <tr><th>Thông số</th><th>Mặc định</th><th>Ý nghĩa</th></tr>
-  <tr><td><code>RELAY_ACTIVE_LOW</code></td><td><code>true</code></td><td>Relay bật khi chân ở 0 V</td></tr>
+  <tr><td><code>LAN_IP</code></td><td><code>10, 192, 1, 60</code></td><td>Địa chỉ IP của bo</td></tr>
+  <tr><td><code>LAN_PORT</code></td><td><code>5005</code></td><td>Cổng TCP</td></tr>
+  <tr><td><code>macAddr</code> (bo MCAH)</td><td><code>02:A1:7A:00:00:60</code></td><td>Đổi số cuối nếu có nhiều bo</td></tr>
+  <tr><td><code>RELAY_ACTIVE_LOW</code></td><td><code>true</code></td><td>Ngõ ra bật khi chân ở mức thấp</td></tr>
   <tr><td><code>HAS_BLOW_VALVE</code></td><td><code>true</code></td><td>Có van thổi nhả</td></tr>
   <tr><td><code>BLOW_MS</code></td><td><code>300</code></td><td>Thời gian thổi nhả (ms)</td></tr>
-  <tr><td><code>LED_ACTIVE_LOW</code></td><td><code>false</code></td><td>LED sáng khi chân ở 3,3 V</td></tr>
   <tr><td><code>WATCHDOG_MS</code></td><td><code>0</code></td><td>0 = tắt. Đặt số ms để tự nhả khi không nhận lệnh quá lâu</td></tr>
 </table>
 
 <h3>Các file liên quan</h3>
 <table>
   <tr><th>File</th><th>Nội dung</th></tr>
-  <tr><td><code>tron2/tools/hut_arduino/hut_arduino.ino</code></td><td>Code ESP32 điều khiển van (2 tay)</td></tr>
-  <tr><td><code>tron2/tools/hut.py</code></td><td>Script chạy trên máy tính robot</td></tr>
-  <tr><td><code>tron2/tools/test_led46/test_led46.ino</code></td><td>Code test riêng LED GPIO 46</td></tr>
-  <tr><td><code>tron2/tools/test_tinhieu/test_tinhieu.ino</code></td><td>Tự kiểm tra chân relay bằng dây nối vòng (40→7, 41→8)</td></tr>
+  <tr><td><code>tron2/tools/hut_arduino/hut_arduino.ino</code></td><td>Code điều khiển van (bo MCAH, ESP32-S3, ESP32, Uno)</td></tr>
+  <tr><td><code>tron2/tools/hut.py</code></td><td>Script chạy trên máy tính robot (USB hoặc LAN)</td></tr>
+  <tr><td><code>tron2/tools/test_mcah_led/test_mcah_led.ino</code></td><td>Test đèn và ngõ ra bo MCAH</td></tr>
+  <tr><td><code>tron2/tools/test_led46/test_led46.ino</code></td><td>Test LED GPIO 46 của ESP32-S3</td></tr>
+  <tr><td><code>tron2/tools/test_tinhieu/test_tinhieu.ino</code></td><td>Tự kiểm tra chân relay ESP32-S3 bằng dây nối vòng</td></tr>
   <tr><td><code>tron2/tools/kep.py</code></td><td>Điều khiển kẹp LimX từ terminal (chế độ High-Level Dev)</td></tr>
+  <tr><td><code>MCAH_PDG_V3.pdf</code></td><td>Schematic bo MCAH_PDG_V3 (thiết kế: Trần Ngọc Thân, 18/11/2021)</td></tr>
 </table>
 
 <p class="center"><i>— Hết —</i></p>
