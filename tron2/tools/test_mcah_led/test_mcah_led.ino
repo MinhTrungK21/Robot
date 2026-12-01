@@ -7,6 +7,7 @@
 //   N   -> tay PHAI nha : tat J91, J92 loe 0,3 s (LED72 loe)
 //   HL  -> tay TRAI hut : bat J93 (LED73 sang)
 //   NL  -> tay TRAI nha : tat J93, J94 loe 0,3 s (LED74 loe)
+//   (Khoi dong: LED8 -> LED9 -> LED10 nhay 2 vong = code dang chay)
 //   T   -> tu dong: bat lan luot J91 -> J92 -> J93 -> J94, moi cai 1 giay
 //   A   -> doc dien ap do dong tai cua J91..J94 (A2..A5)
 //   S   -> xem trang thai 4 ngo ra
@@ -17,7 +18,9 @@
 const int Q_PIN[4]   = { 6, 7, 8, 9 };          // Q1..Q4 -> J91..J94
 const char* Q_TEN[4] = { "J91 (van hut PHAI)", "J92 (van thoi PHAI)",
                          "J93 (van hut TRAI)", "J94 (van thoi TRAI)" };
-const int PIN_LED1   = 2;                       // LED1 tren bo, sang khi chan LOW
+const int PIN_LED1   = 2;                       // LED8 in tren bo (net LED1), sang khi chan LOW
+const int LED_BO[3]  = { 2, 13, 5 };            // LED8, LED9, LED10 in tren bo: lay dien +5V, sang khi chan LOW
+const char* LED_TEN[3] = { "LED8 (D2)", "LED9 (D13)", "LED10 (D5)" };
 const unsigned long LOE_MS = 300;               // thoi gian loe van thoi
 
 bool qOn[4] = { false, false, false, false };
@@ -25,7 +28,7 @@ bool qOn[4] = { false, false, false, false };
 void datQ(int i, bool on) {
   digitalWrite(Q_PIN[i], on ? LOW : HIGH);      // kich muc THAP
   qOn[i] = on;
-  digitalWrite(PIN_LED1, (qOn[0] || qOn[2]) ? LOW : HIGH);   // LED1 sang khi co tay dang hut
+  digitalWrite(PIN_LED1, (qOn[0] || qOn[2]) ? LOW : HIGH);   // LED8 sang khi co tay dang hut
 }
 
 void inTrangThai() {
@@ -76,14 +79,27 @@ void setup() {
     digitalWrite(Q_PIN[i], HIGH);   // ghi "tat" truoc khi bat OUTPUT -> khong bi bat thoang qua
     pinMode(Q_PIN[i], OUTPUT);
   }
-  digitalWrite(PIN_LED1, HIGH);
-  pinMode(PIN_LED1, OUTPUT);
+  for (int i = 0; i < 3; i++) {
+    digitalWrite(LED_BO[i], HIGH);  // tat
+    pinMode(LED_BO[i], OUTPUT);
+  }
 
   Serial.begin(115200);
   Serial.setTimeout(50);
   delay(300);
   Serial.println();
   Serial.println("=== TEST LED NGO RA MCAH_PDG_V3 ===");
+
+  // Tu kiem tra: nhay LED8 -> LED9 -> LED10 (chi can nguon 5V tu USB).
+  // Thay 3 den nay nhay = code DANG CHAY dung.
+  Serial.println("Tu kiem tra: LED8 -> LED9 -> LED10 nhay lan luot...");
+  for (int lan = 0; lan < 2; lan++) {
+    for (int i = 0; i < 3; i++) {
+      digitalWrite(LED_BO[i], LOW);  delay(250);
+      digitalWrite(LED_BO[i], HIGH); delay(100);
+    }
+  }
+  Serial.println("Neu LED71..74 khong sang khi go lenh: kiem tra LED11 (den bao 12V) co sang khong.");
   Serial.println("Lenh: H, N, HL, NL, T (tu dong), A (do dong), S (trang thai), X (tat het)");
   Serial.println("Nho cap 12V vao DC-IN.");
 }
@@ -95,7 +111,7 @@ void loop() {
   s.toUpperCase();
   if (s.length() == 0) return;
 
-  if      (s == "H"  || s == "HR") hut(0, 1, "OK HUT R  -> LED71 SANG");
+  if      (s == "H"  || s == "HR") hut(0, 1, "OK HUT R  -> LED71 SANG, LED8 SANG");
   else if (s == "N"  || s == "NR") nha(0, 1, "OK NHA R  -> LED71 tat, LED72 loe");
   else if (s == "HL")              hut(2, 3, "OK HUT L  -> LED73 SANG");
   else if (s == "NL")              nha(2, 3, "OK NHA L  -> LED73 tat, LED74 loe");
