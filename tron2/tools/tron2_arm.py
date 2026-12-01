@@ -156,19 +156,29 @@ class Tron2:
         self._log(f"  movep tay {arm} -> {fmt(target['pos'])}  ({dist*100:.1f} cm, {t:.1f} s)")
         self.movep(poses["left"], poses["right"], round(t, 2))
         if wait:
-            self.wait_pose(arm, target["pos"], timeout=t + 5)
+            time.sleep(t)                      # cho het thoi gian di chuyen cua lenh
+            err = self.wait_pose(arm, target["pos"], timeout=3.0)
+            self._log(f"      toi noi, sai so {err*1000:.1f} mm")
         return t
 
-    def wait_pose(self, arm, xyz, tol=0.01, timeout=10.0):
-        """Cho dau tay toi gan (x,y,z) (sai so tol met). SDK khong bao khi toi noi nen phai tu kiem tra."""
+    def wait_pose(self, arm, xyz, tol=0.005, timeout=3.0, max_err=0.02):
+        """Cho dau tay toi gan (x,y,z). SDK khong bao khi toi noi nen phai tu kiem tra.
+        Tra ve sai so (met). Sai so <= tol: dat. Het thoi gian ma sai so <= max_err: canh bao va
+        tiep tuc (tay giu vi tri lech nho do trong luc). Lon hon max_err: bao loi."""
         end = time.time() + timeout
-        p = None
-        while time.time() < end:
+        p, err = None, None
+        while True:
             p = self.get_pose()[arm]["pos"]
-            if math.dist(p, xyz) <= tol:
-                return True
-            time.sleep(0.2)
-        raise RobotError(f"Tay {arm} chua toi dich sau {timeout:.0f}s: dang o {fmt(p)}, dich {fmt(xyz)}")
+            err = math.dist(p, xyz)
+            if err <= tol or time.time() >= end:
+                break
+            time.sleep(0.1)
+        if err <= tol:
+            return err
+        if err <= max_err:
+            self._log(f"      CANH BAO: tay {arm} dung lech {err*1000:.1f} mm so voi dich")
+            return err
+        raise RobotError(f"Tay {arm} chua toi dich: dang o {fmt(p)}, dich {fmt(xyz)}, lech {err*100:.1f} cm")
 
     def wait_joints(self, joints14, tol=0.02, timeout=10.0):
         end = time.time() + timeout
