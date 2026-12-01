@@ -7,27 +7,29 @@
 //   IP            -> xem dia chi LAN                    tra ve: IP 10.192.1.60 | IP NONE
 // Lenh khong ghi tay (H, N, ?) = tay PHAI -> tuong thich ban cu.
 //
-// Chay duoc tren: Arduino Mega 2560 (USB + LAN W5500), ESP32-S3 (USB + LAN W5500),
+// Chay duoc tren: bo MCAH_PDG_V3 (ATmega2560 + W5500 tren bo), ESP32-S3 (USB + LAN W5500),
 //                 ESP32 va Arduino Uno/Nano (chi USB).
+// Arduino IDE: chon Board "Arduino Mega or Mega 2560" cho bo MCAH_PDG_V3.
 //
-// Dau noi van:                           Mega 2560  Uno/Nano   ESP32     ESP32-S3
-//   TAY PHAI  van hut   -> IN relay 1       D22       D7      GPIO 26   GPIO 40
-//             van thoi  -> IN relay 2       D23       D8      GPIO 27   GPIO 41
-//             cong tac chan khong           D24       D2      GPIO 25   GPIO 6
-//   TAY TRAI  van hut   -> IN relay 3       D25       D9      GPIO 32   GPIO 38
-//             van thoi  -> IN relay 4       D26       D10     GPIO 33   GPIO 39
-//             cong tac chan khong           D27       D3      GPIO 14   GPIO 5
-//   LED bao (sang khi co tay dang hut)      D13       D13     GPIO 2    GPIO 46
+// Dau noi van:                           MCAH_PDG_V3        Uno/Nano   ESP32     ESP32-S3
+//   TAY PHAI  van hut                    J91 (Q1 = D6)        D7      GPIO 26   GPIO 40
+//             van thoi                   J92 (Q2 = D7)        D8      GPIO 27   GPIO 41
+//             cong tac chan khong        S1  (A6)             D2      GPIO 25   GPIO 6
+//   TAY TRAI  van hut                    J93 (Q3 = D8)        D9      GPIO 32   GPIO 38
+//             van thoi                   J94 (Q4 = D9)        D10     GPIO 33   GPIO 39
+//             cong tac chan khong        S2  (A7)             D3      GPIO 14   GPIO 5
+//   LED bao (sang khi co tay dang hut)   LED1 (D2)            D13     GPIO 2    GPIO 46
 //
-// Dau noi module LAN W5500 voi ARDUINO MEGA 2560 (dung cum chan SPI 50-53 hoac dau ICSP 6 chan):
-//   W5500  MISO -> D50            W5500  CS (SCS) -> D10
-//   W5500  MOSI -> D51            W5500  RST      -> D9   (hoac noi len 5V/3V3 qua dien tro)
-//   W5500  SCK  -> D52            W5500  INT      -> de trong
-//   W5500  GND  -> GND
-//   W5500  NGUON: chan 5V cua module (neu module co mach ha ap 3,3V) -> 5V cua Mega.
-//                 Module chi co chan 3.3V -> dung NGUON 3,3V RIENG (>= 200 mA).
-//                 KHONG lay chan 3.3V cua Mega: chi cho ~50 mA, W5500 can ~130 mA.
-//   Chan D53 phai la OUTPUT (code da dat) de Mega o che do SPI master. Khong dung D4 neu co the nho SD.
+// BO MCAH_PDG_V3 (theo schematic MCAH_PDG_V3, 18/11/2021):
+//   - 4 ngo ra J91..J94: PC817 + MOSFET IRF3205 dong phia am (low-side), cau chi 2A.
+//     Chan 2 = +12V (qua cau chi), chan 1 = cuc D cua MOSFET -> VAN PHAI LA LOAI 12V DC,
+//     noi 2 day van vao chan 1 va chan 2. Da co diode chong nguoc tren bo.
+//     Kich muc THAP: chan Q = LOW -> MOSFET dan -> van chay (RELAY_ACTIVE_LOW = true).
+//   - Dong tai do qua dien tro 51R + diode tai A2..A5 (IA1..IA4): lenh "A" de xem.
+//   - W5500 co san tren bo: CS = D53, SCK/MOSI/MISO = D52/D51/D50, RSTn noi chung reset MCU, INTn bo trong.
+//   - The SD dung chung SPI, CS = D10 -> code giu D10 o muc CAO.
+//   - USB qua FT232RL -> tren Linux la /dev/ttyUSB0. Nguon vao DC 12V.
+//   - Cac ngo vao S1..S10 (A6..A15) co dien tro keo len 5V san.
 //
 // Dau noi module LAN W5500 (ESP32-S3):
 //   W5500  SCK  -> GPIO 12        W5500  CS (SCS) -> GPIO 10
@@ -65,7 +67,8 @@ const uint16_t LAN_PORT = 5005;
 #if USE_ETH_AVR
 #include <SPI.h>
 #include <Ethernet.h>
-const int ETH_CS = 10, ETH_RST = 9;
+const int ETH_CS = 53;   // MCAH_PDG_V3: CS_W5500 = D53 (RSTn cua W5500 noi chung reset MCU)
+const int SD_CS  = 10;   // the SD dung chung SPI -> giu muc CAO de khong tranh bus
 byte macAddr[] = { 0x02, 0xA1, 0x7A, 0x00, 0x00, 0x60 };   // MAC tu dat (bit "local"), doi neu co nhieu board
 EthernetServer server(LAN_PORT);
 EthernetClient client;
@@ -94,21 +97,30 @@ struct Tay {
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
 Tay tay[2] = { {'R', 40, 41, 6, false}, {'L', 38, 39, 5, false} };
 const int PIN_LED = 46;
+const bool LED_ACTIVE_LOW = false;
 #elif defined(ARDUINO_AVR_MEGA2560)
-Tay tay[2] = { {'R', 22, 23, 24, false}, {'L', 25, 26, 27, false} };
-const int PIN_LED = 13;
+// Bo MCAH_PDG_V3: Q1..Q4 = D6..D9 (ngo ra J91..J94), S1/S2 = A6/A7, LED1 = D2 (sang khi chan LOW)
+Tay tay[2] = { {'R', 6, 7, A6, false}, {'L', 8, 9, A7, false} };
+const int PIN_LED = 2;
+const bool LED_ACTIVE_LOW = true;
+#define HAS_CURRENT_SENSE 1     // do dong tai qua A2..A5
 #elif defined(ESP32)
 Tay tay[2] = { {'R', 26, 27, 25, false}, {'L', 32, 33, 14, false} };
 const int PIN_LED = 2;
+const bool LED_ACTIVE_LOW = false;
 #else
 Tay tay[2] = { {'R', 7, 8, 2, false}, {'L', 9, 10, 3, false} };
 const int PIN_LED = 13;
+const bool LED_ACTIVE_LOW = false;
 #endif
 
-const bool RELAY_ACTIVE_LOW = true;   // da so module relay kich muc THAP; doi thanh false neu nguoc
+#ifndef HAS_CURRENT_SENSE
+#define HAS_CURRENT_SENSE 0
+#endif
+
+const bool RELAY_ACTIVE_LOW = true;   // relay/opto kich muc THAP (dung cho MCAH_PDG_V3); doi false neu nguoc
 const bool HAS_BLOW_VALVE   = true;   // false neu khong lap van thoi nha
 const unsigned long BLOW_MS = 300;    // thoi gian thoi nha (ms)
-const bool LED_ACTIVE_LOW   = false;  // doi thanh true neu LED sang nguoc
 
 // An toan: neu khong nhan lenh qua lau thi van GIU NGUYEN (khong tu nha de khong roi vat).
 // Doi thanh so ms (vd 5000) neu muon tu nha khi mat lenh.
@@ -166,6 +178,18 @@ String xuLyLenh(String s) {
   if (s.length() == 0) return "";
   lastCmd = millis();
   if (s == "IP") return diaChiIP();
+#if HAS_CURRENT_SENSE
+  if (s == "A") {
+    // Dien ap tren dien tro do dong 51R (co diode song song): ~0 V = van khong chay / dut day,
+    // ~0,6-0,9 V = van dang co dong chay qua. J91..J94 = A2..A5.
+    String r = "ADC";
+    for (int i = 0; i < 4; i++) {
+      int mv = (long)analogRead(A2 + i) * 5000L / 1023L;
+      r += String(" J9") + (i + 1) + "=" + mv + "mV";
+    }
+    return r;
+  }
+#endif
   char lenh = s.charAt(0);
   char ben = s.length() > 1 ? s.charAt(1) : 'R';
   Tay* t = (ben == 'L') ? &tay[1] : (ben == 'R') ? &tay[0] : nullptr;
@@ -222,11 +246,10 @@ void xuLyLAN() {
 
 #if USE_ETH_AVR
 void khoiDongLAN() {
-  pinMode(53, OUTPUT);                 // giu Mega o che do SPI master
-  pinMode(ETH_RST, OUTPUT);            // reset W5500
-  digitalWrite(ETH_RST, LOW);  delay(10);
-  digitalWrite(ETH_RST, HIGH); delay(200);
-  Ethernet.init(ETH_CS);
+  pinMode(SD_CS, OUTPUT);              // bo chon the SD de khong tranh bus SPI voi W5500
+  digitalWrite(SD_CS, HIGH);
+  delay(200);                          // W5500 reset chung voi MCU -> cho on dinh
+  Ethernet.init(ETH_CS);               // D53 = SS: thu vien tu dat OUTPUT -> Mega la SPI master
   Ethernet.begin(macAddr, IPAddress(LAN_IP), IPAddress(LAN_GATEWAY), IPAddress(LAN_GATEWAY), IPAddress(LAN_MASK));
   if (Ethernet.hardwareStatus() == EthernetNoHardware) {
     Serial.println("LAN: KHONG tim thay W5500 (kiem tra day SPI, nguon). Van dung USB binh thuong.");
@@ -265,11 +288,14 @@ void xuLyLAN() {
 
 void setup() {
   for (int i = 0; i < 2; i++) {
-    pinMode(tay[i].pinVac, OUTPUT);
-    pinMode(tay[i].pinBlow, OUTPUT);
-    pinMode(tay[i].pinSw, INPUT_PULLUP);
+    // Ghi muc "tat" TRUOC khi bat OUTPUT -> van khong bi bat thoang qua luc khoi dong
     relay(tay[i].pinVac, false);
     relay(tay[i].pinBlow, false);
+    pinMode(tay[i].pinVac, OUTPUT);
+    pinMode(tay[i].pinBlow, OUTPUT);
+    relay(tay[i].pinVac, false);
+    relay(tay[i].pinBlow, false);
+    pinMode(tay[i].pinSw, INPUT_PULLUP);
   }
   if (PIN_LED >= 0) pinMode(PIN_LED, OUTPUT);
   led(false);
