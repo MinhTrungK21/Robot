@@ -14,6 +14,7 @@ Lenh tay (thu nghiem), mac dinh tay phai:
     python3 hut.py off --side both      # ca 2 tay nha (+ thoi nha neu co van thoi)
     python3 hut.py state --side both    # doc cong tac chan khong 2 tay
     python3 hut.py --dry-run on         # khong can Arduino, chi in ra
+    python3 hut.py --host 10.192.1.60 on   # qua day LAN (module W5500) thay cho USB
 
 Cau noi tay cam VR -> dau hut (che do Teleop):
     source /opt/ros/foxy/setup.bash
@@ -37,13 +38,23 @@ def sides_of(side):
 
 # ---------------------------------------------------------------- dau ra (Arduino)
 class Valve:
-    """Gui lenh toi Arduino: H/N/? + R (phai) hoac L (trai)."""
+    """Gui lenh toi Arduino/ESP32: H/N/? + R (phai) hoac L (trai).
 
-    def __init__(self, port, baud, dry_run=False):
+    Ket noi qua USB (port) hoac qua LAN (host, TCP cong 5005) neu co module W5500.
+    """
+
+    def __init__(self, port, baud, dry_run=False, host=None, tcp_port=5005):
         self.dry_run = dry_run
         self.ser = None
+        self.host = host
+        self.tcp_port = tcp_port
+        self.sock = None
+        self.sock_file = None
         if dry_run:
-            print("[dry-run] khong mo cong USB, chi in lenh ra man hinh")
+            print("[dry-run] khong mo cong USB/LAN, chi in lenh ra man hinh")
+            return
+        if host:
+            self._connect_tcp()
             return
         try:
             import serial  # pyserial
@@ -58,10 +69,44 @@ class Valve:
         time.sleep(2.0)  # Arduino tu reset khi mo cong serial
         self.ser.reset_input_buffer()
 
+    def _connect_tcp(self):
+        import socket
+        self._close_tcp()
+        try:
+            self.sock = socket.create_connection((self.host, self.tcp_port), timeout=2.0)
+        except OSError as e:
+            sys.exit(f"Khong ket noi duoc {self.host}:{self.tcp_port} qua LAN: {e}\n"
+                     f"  - Thu: ping {self.host}\n"
+                     "  - Kiem tra cap mang W5500, IP trong code (LAN_IP), Serial Monitor go 'IP'")
+        self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        self.sock_file = self.sock.makefile("rb")
+
+    def _close_tcp(self):
+        for f in (self.sock_file, self.sock):
+            try:
+                if f:
+                    f.close()
+            except OSError:
+                pass
+        self.sock = self.sock_file = None
+
     def _send(self, cmd):
         if self.dry_run:
             print(f"[dry-run] gui '{cmd}'")
             return "OK"
+        if self.host:
+            for lan in range(2):  # mat ket noi -> ket noi lai 1 lan roi gui lai
+                try:
+                    self.sock.sendall(cmd.encode() + b"\n")
+                    line = self.sock_file.readline()
+                    if not line:
+                        raise OSError("ESP32 dong ket noi")
+                    return line.decode(errors="replace").strip()
+                except OSError as e:
+                    if lan == 1:
+                        return f"LOI LAN: {e}"
+                    print(f"[canh bao] mat ket noi LAN ({e}), ket noi lai...")
+                    self._connect_tcp()
         self.ser.write(cmd.encode() + b"\n")
         return self.ser.readline().decode(errors="replace").strip()
 
@@ -83,6 +128,7 @@ class Valve:
     def close(self):
         if self.ser:
             self.ser.close()
+        self._close_tcp()
 
 
 # ---------------------------------------------------------------- logic nguong
@@ -160,7 +206,7 @@ def ros_loop(sides, on_msg, timeout_warn=1.0):
 
 # ---------------------------------------------------------------- lenh
 def cmd_manual(args):
-    v = Valve(args.port, args.baud, args.dry_run)
+    v = Valve(args.port, args.baud, args.dry_run, args.host, args.tcp_port)
     try:
         for side in sides_of(args.side):
             if args.cmd == "on":
@@ -177,7 +223,7 @@ def cmd_manual(args):
 
 
 def cmd_bridge(args):
-    v = Valve(args.port, args.baud, args.dry_run)
+    v = Valve(args.port, args.baud, args.dry_run, args.host, args.tcp_port)
     sides = sides_of(args.side)
     trigs = {s: Trigger(args.on_below, args.off_above, args.invert) for s in sides}
     print(f"Tay: {', '.join(SIDE_VN[s] for s in sides)}. "
@@ -226,6 +272,8 @@ def main():
     p.add_argument("--port", default=DEFAULT_PORT, help=f"cong USB Arduino (mac dinh {DEFAULT_PORT})")
     p.add_argument("--baud", type=int, default=115200)
     p.add_argument("--dry-run", action="store_true", help="khong can Arduino, chi in lenh")
+    p.add_argument("--host", help="dieu khien qua LAN (W5500): IP cua ESP32/Mega, vd 10.192.1.60")
+    p.add_argument("--tcp-port", type=int, default=5005, help="cong TCP (mac dinh 5005)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     for name, h in (("on", "hut"), ("off", "nha"), ("state", "doc cong tac chan khong")):
