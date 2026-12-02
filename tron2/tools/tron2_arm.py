@@ -230,7 +230,7 @@ class Tron2:
 
     # ------------------------------------------------------------ quy dao theo goc khop (servoj)
     def servoj_path(self, waypoints, speed=0.5, min_seg=1.2, rate=300.0, max_vel=1.2, wait=True,
-                    settle_s=1.0, settle_tol=0.0008, bu=True, bu_max=0.01):
+                    settle_s=1.0, settle_tol=0.0008, bu=True, bu_max=0.01, filt=1.0):
         """Chay MUOT qua cac bo goc khop (moi bo 14 gia tri) bang request_servoj `rate` lan/giay,
         giong cach chuong trinh gap keo cua LimX dieu khien tay. Duong di la spline bac 3:
         di qua dung tung diem, toc do lien tuc (khong dung giua chung), DUNG HAN o diem dau va cuoi.
@@ -241,6 +241,8 @@ class Tron2:
           moi khop lech <= settle_tol rad (0.0008 rad ~ 0.05 do).
         - bu (mac dinh True): trong luc cho, cong dan phan lech vao lenh (giong tich phan) de bu sai so
           tay bi trong luc keo xuong; phan bu moi khop toi da bu_max rad (0.01 rad ~ 0.57 do).
+        - filt: filter_ratio cua request_servoj (0..1). 1 = khong loc; nho hon = robot tu loc
+          muot lenh (bot rung do lenh gui khong deu, nhung tay tre hon mot chut).
         Tra ve tong thoi gian (s)."""
         q_now = self.get_joints()
         head = q_now[14:16] if len(q_now) >= 16 else [0.0, 0.0]
@@ -282,33 +284,44 @@ class Tron2:
             prev = cur
         if vmax > max_vel:
             raise RobotError(f"servoj_path: toc do khop dinh {vmax:.2f} rad/s > {max_vel} -> giam --toc-khop")
-        self._log(f"  servoj {len(pts)} diem, {T:.1f} s, {rate:.0f} Hz, toc do khop dinh {vmax:.2f} rad/s")
-        # chay
+        self._log(f"  servoj {len(pts)} diem, {T:.1f} s, {rate:.0f} Hz, toc do khop dinh {vmax:.2f} rad/s"
+                  + (f", loc {filt}" if filt < 1.0 else ""))
+        filt = float(min(max(filt, 0.05), 1.0))
+
+        def send(q):
+            self.request("request_servoj", {"q": list(q) + list(head), "filter_ratio": filt},
+                         expect_reply=False)
+
+        # chay: moi lenh gui dung moc thoi gian t0 + i/rate (ngu gan het, 1 ms cuoi cho ban de dung gio)
+        dt_n = 1.0 / rate
         t0 = time.perf_counter()
         t_prev = t0
         gap_max = 0.0
+        tre = 0
         for i in range(1, n + 1):
-            q = pos(T * i / n)
-            self.request("request_servoj", {"q": q + list(head), "filter_ratio": 1.0}, expect_reply=False)
+            send(pos(T * i / n))
             now = time.perf_counter()
-            gap_max = max(gap_max, now - t_prev)
+            gap = now - t_prev
+            gap_max = max(gap_max, gap)
+            if gap > 2.0 * dt_n:
+                tre += 1
             t_prev = now
             if i % 30 == 0:
                 self._drain()
-            dt = t0 + T * i / n - time.perf_counter()
-            if dt > 0:
-                time.sleep(dt)
+            _wait_until(t0 + T * i / n)
         t_run = time.perf_counter() - t0
         hz = n / t_run if t_run > 0 else 0.0
         self._log(f"  nhip gui thuc te: {hz:.0f} lan/s (muc tieu {rate:.0f}), "
-                  f"khoang cach lon nhat giua 2 lenh {gap_max*1000:.1f} ms (chuan {1000/rate:.1f} ms)")
+                  f"khoang cach lon nhat giua 2 lenh {gap_max*1000:.1f} ms (chuan {1000/rate:.1f} ms), "
+                  f"so lan tre > {2000/rate:.1f} ms: {tre}/{n}")
         if hz < 0.9 * rate or gap_max > 5.0 / rate:
             self._log("  !! may gui khong kip nhip -> tay co the rung. Chay tren 10.192.1.4 (Linux), "
                       "tat chuong trinh nang khac, hoac giam --hz")
-        last = pts[-1] + list(head)
-        for _ in range(int(0.2 * rate)):                        # giu diem cuoi 0,2 s
-            self.request("request_servoj", {"q": last, "filter_ratio": 1.0}, expect_reply=False)
-            time.sleep(1.0 / rate)
+        last = pts[-1]
+        t1 = time.perf_counter()
+        for k in range(1, int(0.2 * rate) + 1):               # giu diem cuoi 0,2 s
+            send(last)
+            _wait_until(t1 + k * dt_n)
         # cho tay toi dich (va bu sai so neu bu=True), tiep tuc gui servoj de robot khong mat lenh
         goal = pts[-1]
         corr = [0.0] * 14
@@ -321,12 +334,15 @@ class Tron2:
             err = max(abs(v) for v in diff)
             if err <= settle_tol or time.perf_counter() - t_s >= settle_s:
                 break
+            corr_old = corr
             if bu:
                 corr = [max(-bu_max, min(bu_max, c + 0.5 * d)) for c, d in zip(corr, diff)]
-            cmd = [g + c for g, c in zip(goal, corr)] + list(head)
-            for _ in range(int(0.1 * rate)):                     # 0,1 s roi do lai
-                self.request("request_servoj", {"q": cmd, "filter_ratio": 1.0}, expect_reply=False)
-                time.sleep(1.0 / rate)
+            m = int(0.1 * rate)                                   # 0,1 s roi do lai
+            t1 = time.perf_counter()
+            for k in range(1, m + 1):                             # tang phan bu DEU tung lenh, khong nhay nac
+                a = k / m
+                send([g + c0 + (c1 - c0) * a for g, c0, c1 in zip(goal, corr_old, corr)])
+                _wait_until(t1 + k * dt_n)
         bu_txt = f", bu toi da {math.degrees(max(abs(c) for c in corr)):.2f} do" if bu else ""
         self._log(f"  giu diem cuoi: khop lech {math.degrees(err):.2f} do sau "
                   f"{time.perf_counter() - t_s + 0.2:.1f} s{bu_txt}")
@@ -383,6 +399,16 @@ class Tron2:
         self._check("gripper", self.request("request_set_limx_2fclaw_cmd", {
             f"{p}_opening": int(opening), f"{p}_speed": int(speed), f"{p}_force": int(force)}))
         time.sleep(wait_s)
+
+
+def _wait_until(t_target):
+    """Cho toi moc perf_counter t_target: ngu phan lon, ~1 ms cuoi cho ban de dung gio hon time.sleep."""
+    while True:
+        d = t_target - time.perf_counter()
+        if d <= 0:
+            return
+        if d > 0.0015:
+            time.sleep(d - 0.001)
 
 
 def _clamped_spline(ts, ys):
