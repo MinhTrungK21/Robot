@@ -230,13 +230,16 @@ class Tron2:
 
     # ------------------------------------------------------------ quy dao theo goc khop (servoj)
     def servoj_path(self, waypoints, speed=0.5, min_seg=1.2, rate=300.0, max_vel=1.2, wait=True,
-                    settle_s=1.0, settle_tol=0.0008, bu=True, bu_max=0.01, filt=1.0):
+                    settle_s=1.0, settle_tol=0.0008, bu=True, bu_max=0.01, filt=1.0, max_acc=3.0):
         """Chay MUOT qua cac bo goc khop (moi bo 14 gia tri) bang request_servoj `rate` lan/giay,
         giong cach chuong trinh gap keo cua LimX dieu khien tay. Duong di la spline bac 3:
         di qua dung tung diem, toc do lien tuc (khong dung giua chung), DUNG HAN o diem dau va cuoi.
         - waypoints: danh sach bo 14 goc khop. Diem dau nen la goc khop hien tai (ham tu them neu lech).
         - speed: toc do khop trung binh mong muon (rad/s) de chia thoi gian giua cac diem.
-        - max_vel: neu toc do khop tinh ra vuot muc nay (rad/s) thi KHONG chay, bao loi.
+        - max_vel (rad/s), max_acc (rad/s^2): van toc / gia toc khop toi da. Neu quy dao vuot,
+          ham TU KEO DAI thoi gian cho vua (khong bao loi).
+        Quy dao: duong cong di qua cac diem, chay theo luat minimum-jerk tren toan duong ->
+        van toc VA gia toc deu = 0 luc xuat phat va luc dung, thay doi lien tuc o giua (khong giat).
         - settle_s, settle_tol: o diem cuoi tiep tuc gui servoj toi da settle_s giay, cho den khi
           moi khop lech <= settle_tol rad (0.0008 rad ~ 0.05 do).
         - bu (mac dinh True): trong luc cho, cong dan phan lech vao lenh (giong tich phan) de bu sai so
@@ -247,6 +250,14 @@ class Tron2:
         q_now = self.get_joints()
         head = q_now[14:16] if len(q_now) >= 16 else [0.0, 0.0]
         pts = [list(map(float, q_now[:14]))]
+        # neu doan truoc dung bang servoj co phan bu: xuat phat tu dich cu va GIAM DAN phan bu
+        # (khong bo phan bu dot ngot -> khong giat luc bat dau doan moi)
+        corr0 = [0.0] * 14
+        last = getattr(self, "_servo_last", None)
+        if last and max(abs(a - b) for a, b in zip(last[0], pts[0])) < 0.01:
+            pts[0] = list(last[0])
+            corr0 = list(last[1])
+        self._servo_last = None
         for w in waypoints:
             w = [float(v) for v in w[:14]]
             if max(abs(a - b) for a, b in zip(w, pts[-1])) > 1e-4:
@@ -257,34 +268,59 @@ class Tron2:
             for i, (j, lo, hi) in enumerate(zip(w, JOINT_MIN, JOINT_MAX)):
                 if not lo <= j <= hi:
                     raise RobotError(f"servoj_path: diem {k}, khop {i} = {j:.3f} ngoai gioi han [{lo}, {hi}]")
-        # chia thoi gian theo do lech goc lon nhat giua 2 diem lien tiep
-        ts = [0.0]
+        # 1) duong cong hinh hoc: spline qua cac diem, thoi diem cac diem chia theo do lech goc
+        us = [0.0]
         for a, b in zip(pts, pts[1:]):
-            ts.append(ts[-1] + max(min_seg, max(abs(x - y) for x, y in zip(a, b)) / speed))
-        T = ts[-1]
+            us.append(us[-1] + max(min_seg, max(abs(x - y) for x, y in zip(a, b)) / speed))
+        U = us[-1]
         if len(pts) == 2:
-            def pos(t):
-                s = min(max(t / T, 0.0), 1.0)
-                s = s * s * s * (10 - 15 * s + 6 * s * s)          # minimum-jerk
-                return [a + (b - a) * s for a, b in zip(pts[0], pts[1])]
+            splines = [(lambda a, b: (lambda u: a + (b - a) * u / U))(p0, p1) for p0, p1 in zip(pts[0], pts[1])]
         else:
-            splines = [_clamped_spline(ts, [p[i] for p in pts]) for i in range(14)]
+            splines = []
+            for i in range(14):
+                ys = [p[i] for p in pts]
+                v0 = (ys[1] - ys[0]) / (us[1] - us[0])           # dau/cuoi di theo huong doan thang
+                vn = (ys[-1] - ys[-2]) / (us[-1] - us[-2])
+                splines.append(_clamped_spline(us, ys, v0, vn))
+
+        # 2) chay doc duong cong theo luat minimum-jerk tren toan bo thoi gian T
+        def make_pos(T):
             def pos(t):
-                return [sp(t) for sp in splines]
-        # kiem tra truoc: gioi han khop va toc do khop tren toan quy dao
-        n = max(2, int(T * rate))
-        prev = pos(0.0)
-        vmax = 0.0
-        for i in range(1, n + 1):
-            cur = pos(T * i / n)
-            for k, (j, lo, hi) in enumerate(zip(cur, JOINT_MIN, JOINT_MAX)):
-                if not lo - 1e-3 <= j <= hi + 1e-3:
-                    raise RobotError(f"servoj_path: quy dao vuot gioi han khop {k} ({j:.3f}) -> giam toc do / them diem")
-            vmax = max(vmax, max(abs(a - b) for a, b in zip(cur, prev)) * n / T)
-            prev = cur
-        if vmax > max_vel:
-            raise RobotError(f"servoj_path: toc do khop dinh {vmax:.2f} rad/s > {max_vel} -> giam --toc-khop")
-        self._log(f"  servoj {len(pts)} diem, {T:.1f} s, {rate:.0f} Hz, toc do khop dinh {vmax:.2f} rad/s"
+                x = min(max(t / T, 0.0), 1.0)
+                sx = x * x * x * (10 - 15 * x + 6 * x * x)
+                u = U * sx
+                fade = 1.0 - sx                                   # phan bu doan truoc giam dan ve 0
+                return [sp(u) + c * fade for sp, c in zip(splines, corr0)]
+            return pos
+
+        # 3) kiem tra gioi han khop, van toc, gia toc; vuot thi keo dai T
+        T = U
+        for _lan in range(6):
+            pos = make_pos(T)
+            n = max(3, int(T * rate))
+            dt = T / n
+            prev = pos(0.0)
+            vprev = [0.0] * 14
+            vmax = amax = 0.0
+            for i in range(1, n + 1):
+                cur = pos(dt * i)
+                for k, (j, lo, hi) in enumerate(zip(cur, JOINT_MIN, JOINT_MAX)):
+                    if not lo - 1e-3 <= j <= hi + 1e-3:
+                        raise RobotError(f"servoj_path: quy dao vuot gioi han khop {k} ({j:.3f}) -> them diem / day lai")
+                v = [(c - p) / dt for c, p in zip(cur, prev)]
+                vmax = max(vmax, max(abs(x) for x in v))
+                amax = max(amax, max(abs(a - b) / dt for a, b in zip(v, vprev)))
+                prev, vprev = cur, v
+            amax = max(amax, max(abs(x) for x in vprev) / dt)   # dung han o cuoi
+            k = max(vmax / max_vel, (amax / max_acc) ** 0.5)
+            if k <= 1.0:
+                break
+            T *= k * 1.03
+        else:
+            raise RobotError("servoj_path: khong tim duoc thoi gian thoa gioi han van toc/gia toc")
+        keo = f" (keo dai tu {U:.1f} s de khong vuot gioi han)" if T > U * 1.001 else ""
+        self._log(f"  servoj {len(pts)} diem, {T:.1f} s{keo}, {rate:.0f} Hz, "
+                  f"van toc khop dinh {vmax:.2f} rad/s, gia toc dinh {amax:.2f} rad/s2"
                   + (f", loc {filt}" if filt < 1.0 else ""))
         filt = float(min(max(filt, 0.05), 1.0))
 
@@ -337,12 +373,14 @@ class Tron2:
             corr_old = corr
             if bu:
                 corr = [max(-bu_max, min(bu_max, c + 0.5 * d)) for c, d in zip(corr, diff)]
-            m = int(0.1 * rate)                                   # 0,1 s roi do lai
+            m = int(0.2 * rate)                                   # 0,2 s roi do lai
             t1 = time.perf_counter()
-            for k in range(1, m + 1):                             # tang phan bu DEU tung lenh, khong nhay nac
-                a = k / m
+            for k in range(1, m + 1):                             # tang phan bu theo minimum-jerk, khong nhay nac
+                x = k / m
+                a = x * x * x * (10 - 15 * x + 6 * x * x)
                 send([g + c0 + (c1 - c0) * a for g, c0, c1 in zip(goal, corr_old, corr)])
                 _wait_until(t1 + k * dt_n)
+        self._servo_last = (list(goal), list(corr))
         bu_txt = f", bu toi da {math.degrees(max(abs(c) for c in corr)):.2f} do" if bu else ""
         self._log(f"  giu diem cuoi: khop lech {math.degrees(err):.2f} do sau "
                   f"{time.perf_counter() - t_s + 0.2:.1f} s{bu_txt}")
@@ -411,17 +449,17 @@ def _wait_until(t_target):
             time.sleep(d - 0.001)
 
 
-def _clamped_spline(ts, ys):
-    """Spline bac 3 di qua (ts[i], ys[i]), van toc = 0 o 2 dau. Tra ve ham f(t)."""
+def _clamped_spline(ts, ys, v0=0.0, vn=0.0):
+    """Spline bac 3 di qua (ts[i], ys[i]), dao ham o 2 dau = v0, vn. Tra ve ham f(t)."""
     n = len(ts) - 1
     h = [ts[i + 1] - ts[i] for i in range(n)]
     # he phuong trinh 3 duong cheo cho dao ham bac 2 M[0..n] (clamped: f'(t0) = f'(tn) = 0)
     a = [0.0] * (n + 1); b = [0.0] * (n + 1); c = [0.0] * (n + 1); d = [0.0] * (n + 1)
-    b[0], c[0], d[0] = 2 * h[0], h[0], 6 * ((ys[1] - ys[0]) / h[0])
+    b[0], c[0], d[0] = 2 * h[0], h[0], 6 * ((ys[1] - ys[0]) / h[0] - v0)
     for i in range(1, n):
         a[i], b[i], c[i] = h[i - 1], 2 * (h[i - 1] + h[i]), h[i]
         d[i] = 6 * ((ys[i + 1] - ys[i]) / h[i] - (ys[i] - ys[i - 1]) / h[i - 1])
-    a[n], b[n], d[n] = h[n - 1], 2 * h[n - 1], 6 * (-(ys[n] - ys[n - 1]) / h[n - 1])
+    a[n], b[n], d[n] = h[n - 1], 2 * h[n - 1], 6 * (vn - (ys[n] - ys[n - 1]) / h[n - 1])
     for i in range(1, n + 1):                                   # khu Thomas
         m = a[i] / b[i - 1]
         b[i] -= m * c[i - 1]

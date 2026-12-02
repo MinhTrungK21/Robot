@@ -275,7 +275,8 @@ def run_khop(args, d, r):
                 r.gripper(arm, 100)
             for i, (ten, pts) in enumerate(doan):
                 buoc(ten)
-                r.servoj_path(pts, speed=args.toc_khop, min_seg=args.t_doan, rate=args.hz, bu=args.bu, filt=args.loc)
+                r.servoj_path(pts, speed=args.toc_khop, min_seg=args.t_doan, rate=args.hz, bu=args.bu, filt=args.loc,
+                               max_vel=args.van_toc, max_acc=args.gia_toc)
                 if i == 0 and args.kep:
                     print("  Dong kep")
                     r.gripper(arm, 0, speed=30, force=args.luc)
@@ -406,6 +407,8 @@ def main():
     ru.add_argument("--khop", action="store_true", help="chay theo GOC KHOP: servoj 300 Hz, spline lien mach (muot nhat, giong gap keo)")
     ru.add_argument("--toc-khop", type=float, default=0.5, help="toc do khop trung binh rad/s cho --khop (mac dinh 0.5)")
     ru.add_argument("--loc", type=float, default=1.0, help="--khop: filter_ratio cua servoj 0.05..1 (1 = khong loc; thu 0.5, 0.3 neu rung)")
+    ru.add_argument("--van-toc", type=float, default=1.2, help="--khop: van toc khop toi da rad/s (mac dinh 1.2)")
+    ru.add_argument("--gia-toc", type=float, default=3.0, help="--khop: gia toc khop toi da rad/s2 (mac dinh 3.0; giam de bot rung)")
     ru.add_argument("--t-doan", type=float, default=1.2, help="--khop: thoi gian toi thieu giua 2 diem, giay (mac dinh 1.2, nho nhat 0.4)")
     ru.add_argument("--khong-bu", dest="bu", action="store_false", help="--khop: TAT bu sai so khop o diem dung (mac dinh co bu)")
     ru.add_argument("--hz", type=float, default=300.0, help="so lenh servoj moi giay cho --khop (mac dinh 300 giong LimX)")
