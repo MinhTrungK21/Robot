@@ -487,6 +487,8 @@ def do_rung(args):
 def main():
     p = argparse.ArgumentParser(description="Day diem A, B va chay CHUAN BI -> A -> B -> CHUAN BI")
     p.add_argument("--ip", default="10.192.1.2")
+    p.add_argument("--file", help="file luu diem (mac dinh diem_ab.json). Vd: --file diem_trai.json de day tay trai "
+                                  "rieng, khong ghi de diem tay phai")
     sub = p.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("teach", help="day diem A, B")
     t.add_argument("--muot", action="store_true", help="nhich tay muot bang servop")
@@ -520,6 +522,18 @@ def main():
     dr.add_argument("--giay", type=float, default=5.0, help="thoi gian do luc dung yen (mac dinh 5 s)")
     dr.add_argument("--ghi", metavar="FILE.csv", help="luu so lieu ra CSV")
     args = p.parse_args()
+    if args.file:
+        global FILE_DIEM
+        mac_dinh = FILE_DIEM
+        FILE_DIEM = os.path.abspath(args.file)
+        if not os.path.exists(FILE_DIEM) and os.path.exists(mac_dinh):
+            with open(mac_dinh, encoding="utf-8") as fi:
+                goc = json.load(fi)
+            if goc.get("home_joints"):                       # dung chung tu the chuan bi
+                with open(FILE_DIEM, "w", encoding="utf-8") as fo:
+                    json.dump({"home_joints": goc["home_joints"]}, fo, indent=2)
+                print(f"Tao {FILE_DIEM} (lay tu the chuan bi tu {os.path.basename(mac_dinh)})")
+        print(f"File diem: {FILE_DIEM}")
     {"teach": teach, "run": run, "show": show, "hoc-khop": hoc_khop,
      "luu-chuan-bi": luu_chuan_bi, "chuan-bi": chuan_bi, "do-rung": do_rung}[args.cmd](args)
 
