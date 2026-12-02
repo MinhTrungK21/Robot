@@ -489,7 +489,7 @@ def phan_tich_rung(rec, top=4):
     ts = [r[0] for r in rec]
     T = ts[-1] - ts[0]
     fs = (len(rec) - 1) / T if T > 0 else 0
-    W = 4                                                    # trung binh truot 9 mau (~0,15 s)
+    W = max(2, int(round(0.075 * fs)))                      # trung binh truot ~0,15 s
     out = [f"  {len(rec)} mau trong {T:.1f} s (~{fs:.0f} mau/s)"]
     rows = []
     for j in range(14):

@@ -38,6 +38,7 @@ import json
 import math
 import os
 import sys
+import time
 
 from tron2_arm import Tron2, RobotError, fmt, phan_tich_rung
 
@@ -408,6 +409,81 @@ def show(args):
     print("Vi tri chuan bi (goc khop): " + ", ".join(f"{j:.3f}" for j in d["home_joints"]))
 
 
+def _doc_lien_tuc(r, giay, seg, out, t0):
+    """Doc goc khop lien tuc (hoi - dap) trong `giay` giay, them vao out."""
+    end = time.perf_counter() + giay
+    while time.perf_counter() < end:
+        t = time.perf_counter() - t0
+        d = r.request("request_get_joint_state")
+        q = list(d.get("q", [0] * 14))[:14]
+        out.append([t, seg, None, q, list(d.get("dq", [0] * 14))[:14], list(d.get("tau", [0] * 14))[:14]])
+        time.sleep(0.01)
+
+
+def _lam_muot(rec, nua_cua_so_s=0.25):
+    """Dien 'lenh' = goc khop lam muot (Savitzky-Golay bac 2, cua so +-0,25 s) de phan tich rung khi khong
+    co servoj: phan cham (chuyen dong chinh) giu lai, phan nhanh (rung > ~3 Hz) bi loai."""
+    for seg in sorted(set(x[1] for x in rec)):
+        idx = [i for i, x in enumerate(rec) if x[1] == seg]
+        if len(idx) < 3:
+            continue
+        T = rec[idx[-1]][0] - rec[idx[0]][0]
+        fs = (len(idx) - 1) / T if T > 0 else 50
+        H = max(2, int(round(nua_cua_so_s * fs)))
+        den = (2 * H - 1) * (2 * H + 1) * (2 * H + 3)
+        C = [3 * (3 * H * H + 3 * H - 1 - 5 * m * m) / den for m in range(-H, H + 1)]
+        for k, i in enumerate(idx):
+            if H <= k < len(idx) - H:
+                rec[i][2] = [sum(c * rec[idx[k + m]][3][j] for m, c in zip(range(-H, H + 1), C)) for j in range(14)]
+            else:
+                rec[i][2] = None
+        for i in idx:
+            if rec[i][2] is None:
+                rec[i][2] = list(rec[i][3])
+    return [tuple(x) for x in rec if x[2] is not None]
+
+
+def do_rung(args):
+    """Do rung KHONG dung servoj cua minh: (1) tay dung yen, (2) tay di bang movej cua robot."""
+    d = doc_file_neu_co()
+    if not d.get("home_joints") or not d.get("khop", {}).get("A"):
+        sys.exit("Can co tu the chuan bi va goc khop diem A (chay teach truoc).")
+    r = Tron2(args.ip)
+    rec, t0 = [], time.perf_counter()
+    try:
+        input("[Enter] de dua tay ve chuan bi bang movej roi do (Ctrl+C de huy) ")
+        r.movej(d["home_joints"], time_s=6)
+        time.sleep(1.0)
+        print(f"1) Tay DUNG YEN {args.giay:.0f} s, khong gui lenh gi...")
+        _doc_lien_tuc(r, args.giay, "dung", rec, t0)
+        print("2) movej (robot tu lap duong di) toi diem A trong 4 s, dong thoi do...")
+        r.request("request_movej", {"time": 4.0, "joint": [float(v) for v in d["khop"]["A"]]})
+        _doc_lien_tuc(r, 4.5, "movej", rec, t0)
+        print("   movej ve chuan bi trong 4 s, dong thoi do...")
+        r.request("request_movej", {"time": 4.0, "joint": [float(v) for v in d["home_joints"]]})
+        _doc_lien_tuc(r, 4.5, "movej", rec, t0)
+    except KeyboardInterrupt:
+        print("\nDa huy.")
+    except RobotError as e:
+        print(f"LOI: {e}")
+    finally:
+        r.close()
+    if not rec:
+        return
+    rec = _lam_muot(rec)
+    if args.ghi:
+        with open(args.ghi, "w", encoding="utf-8") as fo:
+            fo.write("t,doan," + ",".join(f"{p}{i}" for p in ("q", "dq", "tau") for i in range(14)) + "\n")
+            for t, seg, _c, q, dq, tau in rec:
+                fo.write(f"{t:.4f},{seg}," + ",".join(f"{v:.6f}" for v in q + dq + tau) + "\n")
+    for seg, ten in (("dung", "TAY DUNG YEN"), ("movej", "MOVEJ cua robot")):
+        sub_ = [x for x in rec if x[1] == seg]
+        if sub_:
+            print(f"\n=== {ten} ===")
+            print(phan_tich_rung(sub_))
+    print(f"\nSo sanh voi bang cua 'run --khop --ghi': neu muc rung TUONG DUONG -> rung do robot, khong do lenh servoj.")
+
+
 def main():
     p = argparse.ArgumentParser(description="Day diem A, B va chay CHUAN BI -> A -> B -> CHUAN BI")
     p.add_argument("--ip", default="10.192.1.2")
@@ -440,9 +516,12 @@ def main():
     cb = sub.add_parser("chuan-bi", help="movej dua 2 tay ve tu the chuan bi da luu")
     cb.add_argument("--auto", action="store_true", help="khong hoi Enter")
     cb.add_argument("--time", type=float, default=6.0, help="thoi gian di chuyen, giay (mac dinh 6)")
+    dr = sub.add_parser("do-rung", help="do rung khi tay dung yen va khi di bang movej (khong dung servoj)")
+    dr.add_argument("--giay", type=float, default=5.0, help="thoi gian do luc dung yen (mac dinh 5 s)")
+    dr.add_argument("--ghi", metavar="FILE.csv", help="luu so lieu ra CSV")
     args = p.parse_args()
     {"teach": teach, "run": run, "show": show, "hoc-khop": hoc_khop,
-     "luu-chuan-bi": luu_chuan_bi, "chuan-bi": chuan_bi}[args.cmd](args)
+     "luu-chuan-bi": luu_chuan_bi, "chuan-bi": chuan_bi, "do-rung": do_rung}[args.cmd](args)
 
 
 if __name__ == "__main__":
