@@ -35,6 +35,7 @@ Robot phai o che do High-Level Dev (den xanh lo). Can file tron2_arm.py cung thu
 
 import argparse
 import json
+import math
 import os
 import sys
 
@@ -145,6 +146,7 @@ def teach(args):
                 p = r.get_pose()[arm]["pos"]
                 diem[ten] = p
                 diem["khop"][ten] = r.get_joints()[:14]
+                diem.setdefault("pos_khop", {})[ten] = p
                 print(f"  Luu diem {ten} = {fmt(p)}  (+ 14 goc khop)")
                 tren = list(p)
                 tren[2] += args.cao
@@ -268,8 +270,15 @@ def run_khop(args, d, r):
                     r.gripper(arm, 100)
                 if i < 2:
                     ten_diem = "A" if i == 0 else "B"
-                    err = Tron2_dist(r.get_pose()[arm]["pos"], d[ten_diem])
-                    print(f"      tai {ten_diem}: lech {err*1000:.1f} mm so voi diem da day")
+                    p_now = r.get_pose()[arm]["pos"]
+                    q_now = r.get_joints()[:14]
+                    err = Tron2_dist(p_now, d[ten_diem])
+                    dq = max(abs(a - b) for a, b in zip(q_now, d["khop"][ten_diem]))
+                    msg = f"      tai {ten_diem}: lech {err*1000:.1f} mm so voi diem da day"
+                    p_ghi = d.get("pos_khop", {}).get(ten_diem)
+                    if p_ghi:
+                        msg += f", {Tron2_dist(p_now, p_ghi)*1000:.1f} mm so voi luc ghi goc khop"
+                    print(msg + f"; khop lech toi da {math.degrees(dq):.2f} do")
         print("\nXONG.")
     except KeyboardInterrupt:
         print("\nDa dung theo yeu cau. Tay robot dung o diem servoj cuoi cung.")
@@ -301,7 +310,9 @@ def hoc_khop(args):
             d["khop"][ten + "_tren"] = r.get_joints()[:14]
             r.move_arm(arm, p, quat=quat, speed=0.025)
             d["khop"][ten] = r.get_joints()[:14]
-            print(f"  Da ghi goc khop tai {ten} va {ten}_tren")
+            p_thuc = r.get_pose()[arm]["pos"]
+            d.setdefault("pos_khop", {})[ten] = p_thuc
+            print(f"  Da ghi goc khop tai {ten} va {ten}_tren (movep toi {ten} lech {Tron2_dist(p_thuc, p)*1000:.1f} mm)")
             r.move_arm(arm, tren, quat=quat, speed=0.025)
         d["cao"] = cao
         luu_diem(d)
