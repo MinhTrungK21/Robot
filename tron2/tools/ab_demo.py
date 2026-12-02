@@ -244,7 +244,7 @@ def run_khop(args, d, r):
         ("A -> tren A -> tren B -> B", [k["A_tren"], k["B_tren"], k["B"]]),
         ("B -> tren B -> chuan bi", [k["B_tren"], home]),
     ]
-    print(f"Che do GOC KHOP: servoj 300 lan/giay, toc do khop {args.toc_khop} rad/s")
+    print(f"Che do GOC KHOP: servoj {args.hz:.0f} lan/giay, toc do khop {args.toc_khop} rad/s")
 
     def buoc(ten):
         if not args.auto:
@@ -259,7 +259,7 @@ def run_khop(args, d, r):
                 r.gripper(arm, 100)
             for i, (ten, pts) in enumerate(doan):
                 buoc(ten)
-                r.servoj_path(pts, speed=args.toc_khop)
+                r.servoj_path(pts, speed=args.toc_khop, rate=args.hz)
                 if i == 0 and args.kep:
                     print("  Dong kep")
                     r.gripper(arm, 0, speed=30, force=args.luc)
@@ -380,6 +380,7 @@ def main():
     ru.add_argument("--auto", action="store_true", help="khong dung cho Enter")
     ru.add_argument("--khop", action="store_true", help="chay theo GOC KHOP: servoj 300 Hz, spline lien mach (muot nhat, giong gap keo)")
     ru.add_argument("--toc-khop", type=float, default=0.5, help="toc do khop trung binh rad/s cho --khop (mac dinh 0.5)")
+    ru.add_argument("--hz", type=float, default=300.0, help="so lenh servoj moi giay cho --khop (mac dinh 300 giong LimX)")
     ru.add_argument("--muot", action="store_true", help="di chuyen muot: servop 100 Hz, tang/giam toc em (giong chuong trinh gap keo)")
     ru.add_argument("--kep", action="store_true", help="dong kep o A, mo kep o B")
     ru.add_argument("--luc", type=int, default=40, help="luc kep 0-100 (mac dinh 40)")

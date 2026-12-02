@@ -280,14 +280,26 @@ class Tron2:
         self._log(f"  servoj {len(pts)} diem, {T:.1f} s, {rate:.0f} Hz, toc do khop dinh {vmax:.2f} rad/s")
         # chay
         t0 = time.perf_counter()
+        t_prev = t0
+        gap_max = 0.0
         for i in range(1, n + 1):
             q = pos(T * i / n)
             self.request("request_servoj", {"q": q + list(head), "filter_ratio": 1.0}, expect_reply=False)
+            now = time.perf_counter()
+            gap_max = max(gap_max, now - t_prev)
+            t_prev = now
             if i % 30 == 0:
                 self._drain()
             dt = t0 + T * i / n - time.perf_counter()
             if dt > 0:
                 time.sleep(dt)
+        t_run = time.perf_counter() - t0
+        hz = n / t_run if t_run > 0 else 0.0
+        self._log(f"  nhip gui thuc te: {hz:.0f} lan/s (muc tieu {rate:.0f}), "
+                  f"khoang cach lon nhat giua 2 lenh {gap_max*1000:.1f} ms (chuan {1000/rate:.1f} ms)")
+        if hz < 0.9 * rate or gap_max > 5.0 / rate:
+            self._log("  !! may gui khong kip nhip -> tay co the rung. Chay tren 10.192.1.4 (Linux), "
+                      "tat chuong trinh nang khac, hoac giam --hz")
         last = pts[-1] + list(head)
         for _ in range(int(0.2 * rate)):                        # giu diem cuoi 0,2 s
             self.request("request_servoj", {"q": last, "filter_ratio": 1.0}, expect_reply=False)
