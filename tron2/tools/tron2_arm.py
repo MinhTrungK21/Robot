@@ -230,7 +230,7 @@ class Tron2:
 
     # ------------------------------------------------------------ quy dao theo goc khop (servoj)
     def servoj_path(self, waypoints, speed=0.5, min_seg=1.2, rate=300.0, max_vel=1.2, wait=True,
-                    settle_s=1.0, settle_tol=0.0015, bu=False, bu_max=0.01):
+                    settle_s=1.0, settle_tol=0.0008, bu=True, bu_max=0.01):
         """Chay MUOT qua cac bo goc khop (moi bo 14 gia tri) bang request_servoj `rate` lan/giay,
         giong cach chuong trinh gap keo cua LimX dieu khien tay. Duong di la spline bac 3:
         di qua dung tung diem, toc do lien tuc (khong dung giua chung), DUNG HAN o diem dau va cuoi.
@@ -238,8 +238,8 @@ class Tron2:
         - speed: toc do khop trung binh mong muon (rad/s) de chia thoi gian giua cac diem.
         - max_vel: neu toc do khop tinh ra vuot muc nay (rad/s) thi KHONG chay, bao loi.
         - settle_s, settle_tol: o diem cuoi tiep tuc gui servoj toi da settle_s giay, cho den khi
-          moi khop lech <= settle_tol rad (0.0015 rad ~ 0.09 do).
-        - bu: neu True, trong luc cho, cong dan phan lech vao lenh (giong tich phan) de bu sai so
+          moi khop lech <= settle_tol rad (0.0008 rad ~ 0.05 do).
+        - bu (mac dinh True): trong luc cho, cong dan phan lech vao lenh (giong tich phan) de bu sai so
           tay bi trong luc keo xuong; phan bu moi khop toi da bu_max rad (0.01 rad ~ 0.57 do).
         Tra ve tong thoi gian (s)."""
         q_now = self.get_joints()
