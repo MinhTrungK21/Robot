@@ -120,7 +120,7 @@ def teach(args):
     mover = r.servo_arm if args.muot else r.move_arm
     print(f"Tay dang day: {arm}")
     print(f"Dau tay {arm} dang o {fmt(pose[arm]['pos'])}")
-    print("Lenh: x+ x- y+ y- z+ z- | step N | a | b | p | home | q")
+    print("Lenh: x+  x-  y+  y-  z+  z-  (them so cm: x+ 5)  step N  a  b  p  home  q")
     buoc = 0.01
 
     while True:
@@ -133,9 +133,21 @@ def teach(args):
             if lenh in ("q", "quit", "exit"):
                 luu_diem(diem)
                 break
-            elif len(lenh) == 2 and lenh[0] in TRUC and lenh[1] in "+-":
+            elif len(lenh) >= 2 and lenh[0] in TRUC and lenh[1] in "+-":
+                so = lenh[2:].replace("|", " ").replace("cm", " ").strip()
+                d_m = buoc
+                if so:
+                    try:
+                        cm = float(so)
+                    except ValueError:
+                        print("  Sai cu phap. Vi du: x+  hoac  x+ 5  (di 5 cm)")
+                        continue
+                    if not 0 < cm <= 10:
+                        print("  Moi lan chi di tu 0 den 10 cm.")
+                        continue
+                    d_m = cm / 100
                 p = r.get_pose()[arm]["pos"]
-                p[TRUC[lenh[0]]] += buoc if lenh[1] == "+" else -buoc
+                p[TRUC[lenh[0]]] += d_m if lenh[1] == "+" else -d_m
                 mover(arm, p, quat=diem["quat"], min_time=1.0)
                 print(f"  -> dang o {fmt(r.get_pose()[arm]['pos'])}")
             elif lenh.startswith("step"):
@@ -161,7 +173,7 @@ def teach(args):
                 print("  Ve vi tri chuan bi (5 s)...")
                 r.movej(home, time_s=5)
             elif lenh:
-                print("  Lenh khong hop le. Dung: x+ x- y+ y- z+ z- | step N | a | b | p | home | q")
+                print("  Lenh khong hop le. Dung: x+  x-  y+  y-  z+  z-  (them so cm: x+ 5)  step N  a  b  p  home  q")
         except RobotError as e:
             print(f"  LOI: {e}")
     r.close()
