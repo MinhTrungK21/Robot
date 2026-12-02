@@ -23,25 +23,29 @@
 <body>
 
 <h1>HƯỚNG DẪN LẬP TRÌNH ĐIỀU KHIỂN TAY ROBOT TRON 2</h1>
-<p class="center"><i>Postman, thư viện Python <code>tron2_arm.py</code> và chương trình dạy điểm <code>ab_demo.py</code> — Phiên bản 1.0, ngày 01/12/2026</i></p>
+<p class="center"><i>Postman, thư viện Python <code>tron2_arm.py</code>, chương trình dạy điểm <code>ab_demo.py</code> và công cụ tải <code>tai.py</code> — Phiên bản 2.0, ngày 02/12/2026</i></p>
 
 <table>
-  <tr><th style="width:32%">Mục đích</th><td>Điều khiển tay robot bằng chương trình máy tính (không cần tay cầm hay kính VR): đọc trạng thái, di chuyển tay tới điểm, đóng/mở kẹp</td></tr>
-  <tr><th>Robot</th><td>TRON 2 cấu hình 2 tay, số seri <code>DACH_TRON2B_531</code></td></tr>
+  <tr><th style="width:32%">Mục đích</th><td>Điều khiển tay robot bằng chương trình máy tính (không cần tay cầm hay kính VR): đọc trạng thái, dạy điểm, cho tay chạy mượt qua các điểm, đóng/mở kẹp, đo rung, khai báo tải đầu tay</td></tr>
+  <tr><th>Robot</th><td>TRON 2 cấu hình 2 tay, số seri <code>DACH_TRON2B_531</code>. Tay trái: kẹp 2 ngón LimX. Tay phải: 4 đầu hút chân không</td></tr>
   <tr><th>Giao tiếp</th><td>WebSocket <code>ws://10.192.1.2:5000</code>, gói tin JSON (SDK cấp cao của LimX)</td></tr>
   <tr><th>Chế độ robot</th><td><b>High-Level Dev</b> (đèn xanh lơ)</td></tr>
-  <tr><th>Vị trí file</th><td><code>tron2/tools/tron2_arm.py</code>, <code>tron2/tools/ab_demo.py</code>, <code>tron2/tools/kep.py</code></td></tr>
+  <tr><th>Vị trí file</th><td><code>tron2/tools/tron2_arm.py</code>, <code>ab_demo.py</code>, <code>tai.py</code>, <code>kep.py</code></td></tr>
   <tr><th>Người phụ trách</th><td>..................................................</td></tr>
 </table>
 
-<h3>Tình trạng thử nghiệm (01/12/2026)</h3>
+<h3>Tình trạng thử nghiệm (02/12/2026)</h3>
 <table>
   <tr><th>Hạng mục</th><th>Kết quả</th></tr>
-  <tr><td>Postman kết nối robot, nhận <code>notify_robot_info</code>, đọc <code>request_get_joint_state</code></td><td>✅ Đạt</td></tr>
-  <tr><td><code>ab_demo.py</code>: lưu tư thế chuẩn bị, dạy điểm A/B, chạy chuẩn bị → A → B → chuẩn bị (tay phải)</td><td>✅ Đạt — sai số dừng <b>1,1–3,1 mm</b></td></tr>
-  <tr><td>Chạy tự động <code>run --auto</code></td><td>✅ Đạt</td></tr>
-  <tr><td>Gắp – thả vật thật (<code>run --kep</code>)</td><td>⏳ Chưa thử</td></tr>
-  <tr><td>Tay trái (<code>--arm left</code>)</td><td>⏳ Chưa thử</td></tr>
+  <tr><td>Postman kết nối robot, đọc <code>request_get_joint_state</code></td><td>✅ Đạt</td></tr>
+  <tr><td><code>run</code> bằng <code>movep</code> (chuẩn bị → A → B → chuẩn bị), tay phải</td><td>✅ Đạt — sai số 1,1–3,1 mm, tay dừng ở từng điểm</td></tr>
+  <tr><td><b><code>run --khop</code></b> (góc khớp, <code>servoj</code> 300 lần/giây, có bù sai số), tay phải</td><td>✅ Đạt — sai số <b>0,1–1,1 mm</b>, nhịp gửi 300 lần/s ổn định</td></tr>
+  <tr><td><code>run --khop</code>, tay trái (file điểm riêng <code>--file</code>)</td><td>✅ Đạt — sai số 0,1–0,5 mm</td></tr>
+  <tr><td><code>run --khop --auto --kep</code> (tự chạy, có lệnh kẹp)</td><td>✅ Chạy đúng trình tự. Chưa gắp vật thật (tay phải gắn đầu hút, lệnh kẹp không có tác dụng)</td></tr>
+  <tr><td><code>run --khop</code> nhanh (<code>--toc-khop 0.8 --t-doan 0.6</code>)</td><td>✅ Đạt — 1 lượt di chuyển ~5 s, sai số 0,1–0,2 mm</td></tr>
+  <tr><td>Đo rung (<code>--ghi</code>, <code>do-rung</code>), 2 tay</td><td>✅ Đã đo — xem mục 6. Rung nhỏ còn lại là của robot, không do chương trình</td></tr>
+  <tr><td><code>run --muot</code> (lệnh <code>servop</code>)</td><td>⚠ Lệch 13–15 mm; đã thêm bù hệ tọa độ nhưng <b>chưa thử lại</b>. Dùng <code>--khop</code> thay thế</td></tr>
+  <tr><td><code>tai.py dat</code> / <code>tu-do</code> (khai báo, tự đo tải)</td><td>⏳ Mới đọc (<code>xem</code>), chưa ghi</td></tr>
 </table>
 
 <!-- ===================================================== -->
@@ -77,6 +81,15 @@
 </table>
 <div class="warn"><b>Quan trọng:</b> lệnh <code>movep</code> kiểm tra <b>cả 2 tay</b>. Nếu một tay đang buông thõng (ngoài vùng, x &lt; 0,25) thì robot <b>từ chối mọi lệnh <code>movep</code></b>, kể cả khi chỉ muốn di chuyển tay còn lại. Phải đưa cả 2 tay ra trước bằng <code>movej</code> (xem mục 4.1).</div>
 
+<h3>1.3 Ba cách điều khiển tay</h3>
+<table>
+  <tr><th>Lệnh</th><th>Cách hoạt động</th><th>Đặc điểm</th></tr>
+  <tr><td><code>movep</code> / <code>movej</code></td><td>Gửi 1 lệnh: điểm đích + thời gian. Robot tự lập đường đi</td><td>Đơn giản. Tay <b>dừng hẳn ở mỗi điểm</b>, đi từng đoạn rời rạc</td></tr>
+  <tr><td><code>servop</code></td><td>Gửi liên tục tọa độ đầu tay, robot tự tính góc khớp (động học ngược)</td><td>Hệ tọa độ lệch ~13–15 mm so với <code>movep</code></td></tr>
+  <tr><td><b><code>servoj</code></b></td><td>Gửi liên tục <b>300 lần/giây</b> 16 góc khớp, mỗi lần nhích rất ít (~0,05°)</td><td><b>Mượt nhất</b>, giống chương trình gắp kẹo của LimX. Đi liền mạch qua nhiều điểm, không cần tính động học</td></tr>
+</table>
+<p>Mỗi lệnh <code>servoj</code>: <code>{"title":"request_servoj","data":{"q":[16 góc khớp],"filter_ratio":1.0}}</code>. Robot <b>không trả lời</b> lệnh này. Gửi càng đều, đích càng thay đổi liên tục, tay càng mượt; gửi thưa (VD 10 lần/s) thì đích nhảy bậc thang và tay giật theo nhịp.</p>
+
 <!-- ===================================================== -->
 <h2>2. THỬ LỆNH BẰNG POSTMAN</h2>
 
@@ -102,22 +115,23 @@
   <tr><td>Góc các khớp</td><td><code>{"accid":"DACH_TRON2B_531","title":"request_get_joint_state","timestamp":0,"guid":"joint1","data":{}}</code></td></tr>
   <tr><td>Trạng thái kẹp</td><td><code>{"accid":"DACH_TRON2B_531","title":"request_get_limx_2fclaw_state","timestamp":0,"guid":"claw1","data":{}}</code></td></tr>
   <tr><td>Mở 2 kẹp</td><td><code>{"accid":"DACH_TRON2B_531","title":"request_set_limx_2fclaw_cmd","timestamp":0,"guid":"open1","data":{"left_opening":100,"left_speed":50,"left_force":50,"right_opening":100,"right_speed":50,"right_force":50}}</code></td></tr>
+  <tr><td>Xem tải đầu tay</td><td><code>{"accid":"DACH_TRON2B_531","title":"request_get_payload_param","timestamp":0,"guid":"pl1","data":{}}</code></td></tr>
   <tr><td>Đổi đèn xanh lá nhấp nháy / trả về xanh lơ</td><td><code>{"accid":"DACH_TRON2B_531","title":"request_light_effect","timestamp":0,"guid":"l1","data":{"effect":9}}</code> / <code>"effect":4</code></td></tr>
   <tr><td>Xoay đầu về góc nhìn bàn</td><td><code>{"accid":"DACH_TRON2B_531","title":"request_moveh","timestamp":0,"guid":"h1","data":{"time":5,"joint":[1.04,0]}}</code></td></tr>
 </table>
 
 <h3>2.4 Đọc kết quả <code>request_get_joint_state</code></h3>
-<p>Mảng <code>q</code> có 16 giá trị (rad). 14 giá trị đầu dùng cho <code>movej</code>: tay trái 7 khớp rồi tay phải 7 khớp.</p>
+<p>Mảng <code>q</code> có 16 giá trị (rad): tay trái 7 khớp, tay phải 7 khớp, rồi 2 khớp đầu. <code>movej</code> dùng 14 giá trị đầu; <code>servoj</code> dùng cả 16 (chương trình giữ nguyên 2 giá trị của đầu).</p>
 <table>
   <tr><th>Thứ tự (tay trái / tay phải)</th><th>Khớp</th></tr>
-  <tr><td>0 / 7</td><td>Vai – gập/duỗi (pitch)</td></tr>
-  <tr><td>1 / 8</td><td>Vai – dang (roll)</td></tr>
-  <tr><td>2 / 9</td><td>Vai – xoay (yaw)</td></tr>
-  <tr><td>3 / 10</td><td>Khuỷu tay</td></tr>
-  <tr><td>4 / 11</td><td>Cổ tay – xoay (yaw)</td></tr>
-  <tr><td>5 / 12</td><td>Cổ tay – gập (pitch)</td></tr>
-  <tr><td>6 / 13</td><td>Cổ tay – lật (roll)</td></tr>
-  <tr><td>14, 15</td><td>Chưa xác nhận (nhiều khả năng là 2 khớp đầu)</td></tr>
+  <tr><td>0 / 7</td><td>Khớp 1 — vai, gập/duỗi (pitch)</td></tr>
+  <tr><td>1 / 8</td><td>Khớp 2 — vai, dang (roll)</td></tr>
+  <tr><td>2 / 9</td><td>Khớp 3 — vai, xoay (yaw)</td></tr>
+  <tr><td>3 / 10</td><td>Khớp 4 — khuỷu tay</td></tr>
+  <tr><td>4 / 11</td><td>Khớp 5 — cổ tay, xoay (yaw)</td></tr>
+  <tr><td>5 / 12</td><td>Khớp 6 — cổ tay, gập (pitch)</td></tr>
+  <tr><td>6 / 13</td><td>Khớp 7 — cổ tay, lật (roll)</td></tr>
+  <tr><td>14, 15</td><td>Đầu: cúi (pitch), quay (yaw)</td></tr>
 </table>
 
 <h3>2.5 Mã kết quả</h3>
@@ -130,21 +144,22 @@
   <tr><td>Nhận <code>notify_invalid_request</code></td><td>JSON sai cú pháp</td></tr>
 </table>
 
-<div class="warn"><b>Lệnh di chuyển</b> (<code>movej</code>, <code>movep</code>, <code>moveh</code>): đọc vị trí hiện tại trước, chỉ thay đổi nhỏ, <code>"time"</code> ≥ 5 giây, không ai đứng trong tầm với của tay robot, một người cầm tay cầm sẵn sàng dừng khẩn cấp (nhấn đồng thời 2 joystick). Không gửi nguyên mảng giới hạn khớp.</div>
+<div class="warn"><b>Lệnh di chuyển</b> (<code>movej</code>, <code>movep</code>, <code>moveh</code>): đọc vị trí hiện tại trước, chỉ thay đổi nhỏ, <code>"time"</code> ≥ 5 giây, không ai đứng trong tầm với của tay robot, một người cầm tay cầm sẵn sàng dừng khẩn cấp (nhấn đồng thời 2 joystick). Không gửi <code>servoj</code> bằng tay qua Postman: lệnh này phải được gửi liên tục bằng chương trình.</div>
 
 <!-- ===================================================== -->
 <h2>3. CÀI ĐẶT TRÊN ROBOT</h2>
 <ol>
   <li>Chép file lên máy tính robot (PowerShell trên laptop, mật khẩu <code>123456</code>):
-<pre>scp D:\ALTA\robot\tron2\tools\tron2_arm.py D:\ALTA\robot\tron2\tools\ab_demo.py guest@10.192.1.4:~/</pre></li>
+<pre>scp D:\ALTA\robot\tron2\tools\tron2_arm.py D:\ALTA\robot\tron2\tools\ab_demo.py D:\ALTA\robot\tron2\tools\tai.py guest@10.192.1.4:~/</pre></li>
   <li>Đăng nhập: <code>ssh guest@10.192.1.4</code>, chọn <b>2</b> ở menu ROS.</li>
   <li>Thư viện <code>websocket-client</code> đã có sẵn trên robot. Nếu thiếu: <code>pip3 install --user websocket-client</code>.</li>
 </ol>
-<p>Mỗi lần sửa file trên laptop thì chạy lại lệnh <code>scp</code>.</p>
+<p>Mỗi lần sửa file trên laptop thì chạy lại lệnh <code>scp</code> — chép <b>cả</b> <code>tron2_arm.py</code> và <code>ab_demo.py</code> (2 file đi cùng nhau).</p>
+<div class="note"><b>Chạy chương trình trên robot (10.192.1.4), không chạy trên laptop.</b> Module này nối dây trực tiếp với bộ điều khiển, gửi <code>servoj</code> đều 300 lần/giây. Laptop qua Wi-Fi dễ có lúc trễ, làm tay giật.</div>
 
 <!-- ===================================================== -->
 <h2>4. CHƯƠNG TRÌNH DẠY ĐIỂM <code>ab_demo.py</code></h2>
-<p>Dạy điểm A, B bằng cách nhích tay từng chút qua lệnh gõ, rồi cho robot chạy <b>chuẩn bị → A → B → chuẩn bị</b>.</p>
+<p>Dạy điểm A, B, rồi cho robot chạy <b>chuẩn bị → A → B → chuẩn bị</b>. Mỗi điểm được lưu cả <b>tọa độ</b> và <b>14 góc khớp</b>, kèm một điểm <b>phía trên</b> (A_tren, B_tren) để tay hạ xuống / nhấc lên thẳng đứng.</p>
 
 <h3>4.1 Lưu tư thế chuẩn bị (làm 1 lần)</h3>
 <p>Khi chuyển chế độ, robot đi qua Idle nên 2 tay hạ xuống. Do đó phải ghi lại góc khớp của tư thế "2 tay ở phía trước", rồi ở High-Level Dev dùng <code>movej</code> (không bị giới hạn vùng với tới) đưa tay về đúng tư thế đó.</p>
@@ -167,77 +182,95 @@ python3 ab_demo.py chuan-bi --time 10   # chậm hơn</pre></li>
 <p><code>teach</code> và <code>run</code> cũng tự hỏi Enter rồi đưa tay về tư thế chuẩn bị nếu tay đang hạ.</p>
 
 <h3>4.3 Dạy điểm A, B</h3>
-<pre>python3 ab_demo.py teach --arm right      # tay trái: --arm left</pre>
+<pre>python3 ab_demo.py teach --arm right      # tay trái: xem mục 4.6</pre>
 <table>
   <tr><th>Gõ</th><th>Tác dụng</th></tr>
   <tr><td><code>x+</code> / <code>x-</code></td><td>Ra trước / lùi về 1 bước</td></tr>
   <tr><td><code>y+</code> / <code>y-</code></td><td>Sang trái / phải (của robot) 1 bước</td></tr>
   <tr><td><code>z+</code> / <code>z-</code></td><td>Lên / xuống 1 bước</td></tr>
-  <tr><td><code>step 5</code> / <code>step 1</code> / <code>step 0.5</code></td><td>Đổi bước nhích (cm), từ 0,2 đến 5</td></tr>
+  <tr><td><code>x+ 5</code>, <code>z- 2.5</code>, <code>x+5</code>…</td><td>Đi đúng số cm ghi sau lệnh (tối đa 10 cm), không đổi bước mặc định</td></tr>
+  <tr><td><code>step 5</code> / <code>step 1</code> / <code>step 0.5</code></td><td>Đổi bước mặc định (cm), từ 0,2 đến 5</td></tr>
   <tr><td><code>p</code></td><td>Xem tọa độ hiện tại</td></tr>
-  <tr><td><b><code>a</code></b> / <b><code>b</code></b></td><td><b>Lưu vị trí hiện tại làm điểm A / B</b></td></tr>
+  <tr><td><b><code>a</code></b> / <b><code>b</code></b></td><td><b>Lưu điểm A / B</b> (tọa độ + 14 góc khớp), rồi <b>tự nhấc tay lên 5 cm</b> và lưu điểm phía trên (A_tren / B_tren)</td></tr>
   <tr><td><code>home</code></td><td>Về tư thế chuẩn bị</td></tr>
-  <tr><td><code>q</code></td><td>Lưu file và thoát</td></tr>
+  <tr><td><b><code>q</code></b></td><td><b>Lưu file và thoát</b> (Ctrl+C cũng lưu rồi thoát)</td></tr>
 </table>
+<div class="warn">Gõ <code>a</code>, <code>b</code> chỉ mới ghi nhớ trong lúc chạy. <b>Điểm chỉ được ghi vào file khi gõ <code>q</code></b> (hoặc Ctrl+C). Tắt cửa sổ hoặc mất SSH trước đó thì mất điểm vừa dạy.</div>
 
 <p><b>Cách đưa tay tới đúng điểm (từ thô đến tinh, hạ độ cao sau cùng):</b></p>
 <ol>
-  <li>Giữ tay cao hơn mặt bàn. <code>step 5</code>, dùng <code>x+</code>/<code>y±</code> để tới gần phía trên điểm.</li>
-  <li><code>step 1</code>, căn cho kẹp nằm ngay phía trên vật (nhìn từ trên xuống và từ bên cạnh).</li>
-  <li>Hạ xuống: <code>z-</code> từng 1 cm, gần tới thì <code>step 0.5</code>.<br>
+  <li>Giữ tay cao hơn mặt bàn. Dùng <code>x+ 5</code>, <code>y- 3</code>… để tới gần phía trên điểm.</li>
+  <li>Bước 1 cm (<code>x+</code>, <code>y-</code>), căn cho kẹp / đầu hút nằm ngay phía trên vật (nhìn từ trên xuống và từ bên cạnh).</li>
+  <li>Hạ xuống: <code>z-</code> từng 1 cm, gần tới thì <code>z- 0.5</code>.<br>
       Dùng kẹp: 2 ngón ôm quanh thân vật, đầu ngón cách mặt bàn 0,5–1 cm. Điểm thả (B): cao hơn đáy hộp 1–2 cm.</li>
-  <li><code>p</code> xem tọa độ → <code>a</code> (hoặc <code>b</code>) để lưu.</li>
-  <li><code>step 5</code>, <code>z+</code> nâng lên trước khi đi tiếp.</li>
-  <li>Xong: <code>home</code> rồi <code>q</code>. Kiểm tra: <code>python3 ab_demo.py show</code>.</li>
+  <li><code>p</code> xem tọa độ → <code>a</code> (hoặc <code>b</code>). Tay tự nhấc lên 5 cm.</li>
+  <li>Xong cả 2 điểm: <code>home</code> rồi <code>q</code>. Kiểm tra: <code>python3 ab_demo.py show</code>.</li>
 </ol>
-<p><b>Sửa một điểm:</b> chạy lại <code>teach</code>. Chương trình đọc lại A, B cũ; chỉ cần gõ <code>a</code> (hoặc <code>b</code>) ở vị trí mới để ghi đè, rồi <code>q</code>.</p>
-<div class="note">Trong chế độ dạy, hướng kẹp giữ nguyên như tư thế chuẩn bị. Mỗi bước nhích chạy khoảng 1 giây — chờ tay dừng hẳn rồi mới gõ lệnh tiếp. Gần vật hoặc mặt bàn luôn dùng bước nhỏ.</div>
+<p><b>Đổi độ cao nhấc:</b> <code>teach --arm right --cao 0.08</code> (8 cm) — dùng khi đường đi ngang giữa A và B cần cao hơn (qua thành hộp, vật cao).</p>
+<p><b>Sửa một điểm:</b> chạy lại <code>teach</code>, gõ <code>a</code> (hoặc <code>b</code>) ở vị trí mới để ghi đè, rồi <code>q</code>.</p>
+<div class="note">Trong chế độ dạy, hướng kẹp giữ nguyên như tư thế chuẩn bị. Mỗi bước nhích chạy khoảng 1–2 giây — chờ tay dừng hẳn rồi mới gõ lệnh tiếp. Không gõ dấu <code>|</code> trong dòng hướng dẫn (đó chỉ là dấu ngăn cách).</div>
+<p><b>File điểm cũ chỉ có tọa độ</b> (dạy bằng bản trước, chưa có góc khớp): chạy <code>python3 ab_demo.py hoc-khop</code> — robot đi chậm bằng <code>movep</code> qua phía trên A → A → phía trên B → B và ghi góc khớp. Cách này lệch thêm ~2 mm do <code>movep</code>; dạy lại bằng <code>teach</code> thì chính xác hơn.</p>
 
-<h3>4.4 Chạy</h3>
-<pre>python3 ab_demo.py run            # dừng chờ Enter trước mỗi bước (dùng khi thử lần đầu)
-python3 ab_demo.py run --auto     # chạy liền 1 lượt, không chờ Enter</pre>
+<h3>4.4 Chạy theo góc khớp — <code>run --khop</code> (nên dùng)</h3>
+<pre>python3 ab_demo.py run --khop                       # dừng chờ Enter trước mỗi đoạn (lần đầu)
+python3 ab_demo.py run --khop --auto                # chạy liền 1 lượt
+python3 ab_demo.py run --khop --auto --kep --lap 5  # có kẹp, 5 lượt</pre>
+<p>Một lượt gồm 3 đoạn liền mạch. Tay <b>chỉ dừng hẳn tại A và B</b> (để kẹp / thả), các điểm phía trên chỉ lượn qua:</p>
+<pre>
+ chuẩn bị ─► trên A ─► A ■  │  A ─► trên A ─► trên B ─► B ■  │  B ─► trên B ─► chuẩn bị
+</pre>
+<p><b>Chương trình làm gì để tay mượt và chính xác:</b></p>
+<ul>
+  <li>Gửi <code>servoj</code> <b>300 lần/giây</b>, hẹn giờ chính xác, đo và báo nhịp gửi thực tế.</li>
+  <li>Đường đi là đường cong qua các điểm; tốc độ chạy theo luật <b>minimum-jerk</b>: vận tốc <b>và</b> gia tốc đều bằng 0 lúc xuất phát và lúc dừng, thay đổi liên tục ở giữa — không có cú giật.</li>
+  <li>Kiểm tra trước toàn bộ quỹ đạo: vượt giới hạn khớp → không chạy; vượt vận tốc / gia tốc cho phép → <b>tự kéo dài thời gian</b> cho vừa.</li>
+  <li><b>Bù sai số</b> ở điểm dừng: tay bị trọng lực kéo trĩu ~0,2° (cả 2 tay đều vậy). Chương trình đo góc khớp thật, đẩy đích lên bù dần (tối đa 0,57°/khớp) đến khi lệch &lt; 0,05°. Sang đoạn sau, phần bù giảm dần về 0 (không nhảy).</li>
+</ul>
 
 <table>
-  <tr><th>Tùy chọn (đặt sau <code>run</code>)</th><th>Tác dụng</th></tr>
+  <tr><th>Tùy chọn (đặt sau <code>run --khop</code>)</th><th>Tác dụng</th></tr>
   <tr><td><code>--auto</code></td><td>Không dừng chờ Enter</td></tr>
-  <tr><td><code>--kep</code></td><td>Gắp ở A, thả ở B: mở kẹp trước A, đóng kẹp ở A, mở kẹp ở B</td></tr>
-  <tr><td><code>--luc 40</code></td><td>Lực kẹp 0–100 (mặc định 40)</td></tr>
-  <tr><td><code>--lap 3</code></td><td>Lặp 3 lần</td></tr>
-  <tr><td><code>--cao 0.05</code></td><td>Độ cao tiếp cận phía trên điểm, mét (mặc định 0,05). <code>--cao 0</code> = đi thẳng tới điểm</td></tr>
-  <tr><td><code>--toc-do 0.05</code></td><td>Tốc độ đầu tay m/s (mặc định 0,05 = 5 cm/s)</td></tr>
+  <tr><td><code>--kep</code>, <code>--luc 40</code></td><td>Mở kẹp trước, đóng kẹp ở A, mở ở B; lực kẹp 0–100</td></tr>
+  <tr><td><code>--lap 3</code></td><td>Lặp 3 lượt</td></tr>
+  <tr><td><code>--gia-toc 3.0</code></td><td><b>Gia tốc khớp tối đa</b> (rad/s²). Nhỏ hơn = tăng tốc / phanh êm hơn, chậm hơn. Mặc định 3,0; êm: 1,5; rất êm: 0,8</td></tr>
+  <tr><td><code>--van-toc 1.2</code></td><td>Vận tốc khớp tối đa (rad/s)</td></tr>
+  <tr><td><code>--toc-khop 0.5</code></td><td>Tốc độ khớp trung bình (rad/s) — quyết định tốc độ ở quãng dài</td></tr>
+  <tr><td><code>--t-doan 1.2</code></td><td>Thời gian tối thiểu giữa 2 điểm (giây, nhỏ nhất 0,4) — quyết định tốc độ ở quãng ngắn (VD hạ 5 cm)</td></tr>
+  <tr><td><code>--khong-bu</code></td><td>Tắt bù sai số ở điểm dừng</td></tr>
+  <tr><td><code>--loc 0.5</code></td><td><code>filter_ratio</code> của <code>servoj</code> (1 = không lọc; nhỏ hơn = robot tự lọc mượt, tay trễ hơn chút)</td></tr>
+  <tr><td><code>--hz 300</code></td><td>Số lệnh <code>servoj</code> mỗi giây</td></tr>
+  <tr><td><code>--ghi FILE.csv</code></td><td>Ghi góc khớp thật ~60 lần/s và in bảng phân tích rung (mục 6)</td></tr>
 </table>
-<p>Ví dụ: <code>python3 ab_demo.py run --auto --kep --lap 3</code></p>
+<p><b>Muốn nhanh hơn:</b> tăng cả <code>--toc-khop</code> lẫn <code>--gia-toc</code> và giảm <code>--t-doan</code>. Chỉ tăng <code>--toc-khop</code> sẽ không nhanh hơn vì quãng ngắn bị giữ tối thiểu <code>--t-doan</code>.<br>
+<b>Muốn chậm để quan sát:</b> <code>run --khop --toc-khop 0.15 --t-doan 4 --gia-toc 0.8</code>.</p>
 
-<p><b>Trình tự một lượt:</b></p>
-<pre>
- CHUẨN BỊ ──► trên A ──▼ A ──▲ trên A ──────► trên B ──▼ B ──▲ trên B ──► CHUẨN BỊ
-                  (hạ)   (kẹp)  (nhấc)    đi ngang ở      (hạ)  (thả)  (nhấc)
-                                          độ cao an toàn
-</pre>
+<p><b>Đọc kết quả trên màn hình:</b></p>
+<pre>&gt;&gt; chuan bi -&gt; tren A -&gt; A
+  servoj 4 diem, 6.8 s (keo dai tu 3.6 s de khong vuot gioi han), 300 Hz, van toc khop dinh 0.49 rad/s, gia toc dinh 0.75 rad/s2
+  nhip gui thuc te: 300 lan/s (muc tieu 300), khoang cach lon nhat giua 2 lenh 6.1 ms (chuan 3.3 ms), so lan tre &gt; 6.7 ms: 0/2031
+  giu diem cuoi: khop lech 0.02 do sau 0.6 s, bu toi da 0.21 do
+  Dong kep
+      tai A: lech 0.2 mm so voi diem da day, 0.2 mm so voi luc ghi goc khop; khop lech toi da 0.02 do</pre>
+<table>
+  <tr><th>Dòng</th><th>Ý nghĩa / mức bình thường</th></tr>
+  <tr><td><code>servoj N diem, T s ...</code></td><td>Số điểm của đoạn, thời gian chạy, vận tốc và gia tốc khớp lớn nhất. <code>keo dai</code> = đã tự chậm lại cho đủ giới hạn</td></tr>
+  <tr><td><code>nhip gui thuc te</code></td><td>Phải ~300 lần/s, số lần trễ gần 0. Nếu hiện <code>!! may gui khong kip nhip</code> → chạy trên 10.192.1.4, tắt chương trình nặng khác</td></tr>
+  <tr><td><code>giu diem cuoi</code></td><td>Sai số khớp sau khi bù (≤ 0,05° là tốt) và thời gian chờ (thường 0,4–1,2 s)</td></tr>
+  <tr><td><code>tai A / tai B: lech ...</code></td><td>Sai số đầu tay. Thực tế đo được 0,1–1,1 mm</td></tr>
+</table>
 
-<p><b>Vì sao hạ xuống rồi nâng lên ở mỗi điểm</b> (cách gắp – thả chuẩn, gọi là tiếp cận / rút ra thẳng đứng):</p>
-<ul>
-  <li>Hạ thẳng từ trên xuống để 2 ngón kẹp <b>ôm quanh vật</b>; đi ngang sát bàn sẽ <b>đẩy vật lệch</b>.</li>
-  <li>Nhấc thẳng lên sau khi kẹp để <b>không kéo lê</b> vật trên bàn.</li>
-  <li>Đi phía trên để <b>qua thành hộp</b> và các vật khác.</li>
-  <li>Tài liệu SDK không nói <code>movep</code> đi theo đường thẳng; đi ở độ cao an toàn thì nếu đường đi có võng xuống vẫn không chạm bàn.</li>
-</ul>
-<p>Chỉ thử di chuyển, không có vật: dùng <code>--cao 0</code>.</p>
+<h3>4.5 Chạy bằng <code>movep</code> — <code>run</code> (cách cũ)</h3>
+<pre>python3 ab_demo.py run --auto --kep</pre>
+<p>Mỗi bước là một lệnh <code>movep</code>: tay dừng hẳn ở từng điểm (trên A, A, trên A, trên B…). Tùy chọn: <code>--cao 0.05</code> (độ cao tiếp cận, m; <code>--cao 0</code> = đi thẳng tới điểm), <code>--toc-do 0.05</code> (m/s), <code>--muot</code> (dùng <code>servop</code>, chưa thử lại — xem bảng tình trạng). Sai số thực tế 1,1–3,1 mm.</p>
 
-<p><b>Kết quả thử nghiệm thực tế (01/12/2026, tay phải):</b></p>
-<pre>[Enter] de dua tay right toi diem A (0.511, -0.249, -0.308)
-  movep tay right -&gt; (0.511, -0.249, -0.258)  (6.7 cm, 2.0 s)
-      toi noi, sai so 2.0 mm
-  movep tay right -&gt; (0.511, -0.249, -0.308)  (4.9 cm, 2.0 s)
-      toi noi, sai so 1.1 mm
-  movep tay right -&gt; (0.511, -0.249, -0.258)  (5.0 cm, 2.0 s)
-      toi noi, sai so 3.1 mm
-[Enter] de dua tay right toi diem B (0.507, -0.290, -0.316)
-  ...  sai so 1.9 mm / 2.2 mm / 2.3 mm
-XONG.</pre>
-<p>Dòng <code>sai so</code> là khoảng cách giữa vị trí tay dừng thật và điểm đích. Chương trình chờ hết thời gian di chuyển, coi là tới khi lệch ≤ 5 mm; lệch 5 mm – 2 cm thì in CANH BAO và chạy tiếp; lệch hơn 2 cm thì dừng.</p>
+<h3>4.6 Tay trái — file điểm riêng <code>--file</code></h3>
+<p>Mỗi file chỉ chứa điểm của 1 tay. Dạy tay trái vào file riêng để <b>không ghi đè điểm tay phải</b>. File mới tự lấy tư thế chuẩn bị từ <code>diem_ab.json</code>.</p>
+<pre>python3 ab_demo.py --file diem_trai.json teach --arm left
+python3 ab_demo.py --file diem_trai.json run --khop
+python3 ab_demo.py --file diem_trai.json show</pre>
+<p><code>--file</code> phải đặt <b>trước</b> tên lệnh. Với tay trái, <code>y+</code> là ra phía ngoài (sang trái robot).</p>
 
-<p><b>Dừng giữa chừng:</b> Ctrl+C — chương trình dừng, tay đứng yên (lệnh đang chạy dở vẫn chạy nốt vài giây). Nguy hiểm thật thì dùng tay cầm (nhấn đồng thời 2 joystick).</p>
+<p><b>Dừng giữa chừng:</b> Ctrl+C — chương trình dừng, tay đứng ở điểm <code>servoj</code> cuối cùng (với <code>movep</code>, lệnh đang chạy dở vẫn chạy nốt vài giây). Nguy hiểm thật thì dùng tay cầm (nhấn đồng thời 2 joystick).</p>
 
 <!-- ===================================================== -->
 <h2>5. THƯ VIỆN <code>tron2_arm.py</code> (DÙNG CHO CHƯƠNG TRÌNH RIÊNG)</h2>
@@ -248,67 +281,130 @@ pose = r.get_pose()                          # {'left': {'pos': [x,y,z], 'quat':
 q = r.get_joints()                           # 16 góc khớp (rad)
 
 r.movej(home_joints, time_s=6)               # 14 góc khớp tuyệt đối, chờ tới nơi
-r.move_arm("right", [0.45, -0.25, -0.30])    # đưa đầu tay phải tới (x,y,z) mét, giữ nguyên hướng, tay trái đứng yên
-r.move_arm("left",  [0.45,  0.25, -0.30], speed=0.03)   # 3 cm/s
+r.move_arm("right", [0.45, -0.25, -0.30])    # movep: đầu tay phải tới (x,y,z), giữ hướng, tay trái đứng yên
+r.servoj_path([q_tren_A, q_A], speed=0.5, max_acc=1.5)   # chạy MƯỢT qua các bộ 14 góc khớp, dừng ở điểm cuối
 r.gripper("right", 0)                        # đóng kẹp phải (0 = đóng hẳn, 100 = mở hẳn)
-r.gripper("right", 100, speed=50, force=30)
 r.close()</pre>
+
+<p><b>Đi thêm 5 cm theo trục x bằng 1 lệnh:</b></p>
+<pre>python3 -c "
+from tron2_arm import Tron2
+r = Tron2('10.192.1.2')
+p = r.get_pose()['right']['pos']
+p[0] += 0.05
+r.move_arm('right', p)
+"</pre>
 
 <table>
   <tr><th>Hàm</th><th>Chức năng</th></tr>
-  <tr><td><code>get_pose()</code></td><td>Vị trí và hướng 2 đầu tay</td></tr>
-  <tr><td><code>get_joints()</code></td><td>Góc 16 khớp</td></tr>
-  <tr><td><code>movej(joints14, time_s, wait=True)</code></td><td>Di chuyển theo góc khớp. Kiểm tra giới hạn khớp trước khi gửi. Không bị giới hạn vùng với tới</td></tr>
-  <tr><td><code>move_arm(arm, xyz, quat=None, speed=0.05, min_time=2.0, wait=True)</code></td><td>Đưa 1 đầu tay tới (x,y,z); tay kia giữ nguyên. Tự tính thời gian theo quãng đường, kiểm tra vùng với tới, chờ tới nơi và in sai số</td></tr>
+  <tr><td><code>get_pose()</code>, <code>get_joints()</code></td><td>Vị trí và hướng 2 đầu tay; 16 góc khớp</td></tr>
+  <tr><td><code>movej(joints14, time_s, wait=True)</code></td><td>Di chuyển theo góc khớp. Kiểm tra giới hạn khớp. Không bị giới hạn vùng với tới</td></tr>
+  <tr><td><code>move_arm(arm, xyz, quat=None, speed=0.05, min_time=2.0)</code></td><td><code>movep</code> 1 tay; tự tính thời gian, kiểm tra vùng với tới, chờ tới nơi, in sai số</td></tr>
+  <tr><td><b><code>servoj_path(waypoints, speed=0.5, min_seg=1.2, rate=300, max_vel=1.2, max_acc=3.0, bu=True, filt=1.0)</code></b></td><td>Chạy mượt qua danh sách bộ 14 góc khớp bằng <code>servoj</code> (mục 4.4). Tự bắt đầu từ góc hiện tại. Trả về thời gian chạy</td></tr>
+  <tr><td><code>servo_arm(arm, xyz, ...)</code>, <code>get_servo_pose()</code></td><td>Di chuyển 1 tay bằng <code>servop</code> 100 lần/s (bù lệch hệ tọa độ servop). Chưa kiểm chứng</td></tr>
   <tr><td><code>movep(left_pose, right_pose, time_s)</code></td><td>Lệnh <code>movep</code> gốc cho cả 2 tay</td></tr>
-  <tr><td><code>wait_pose(arm, xyz, tol=0.005)</code></td><td>Chờ tay tới gần điểm, trả về sai số (m)</td></tr>
+  <tr><td><code>wait_pose(arm, xyz, tol=0.005)</code>, <code>wait_joints(q14, tol)</code></td><td>Chờ tay tới nơi</td></tr>
   <tr><td><code>gripper(arm, opening, speed=50, force=50)</code></td><td>Mở/đóng kẹp LimX</td></tr>
+  <tr><td><code>rec_start()</code>, <code>rec_stop(file)</code>, <code>phan_tich_rung(rec)</code></td><td>Ghi góc khớp thật trong lúc <code>servoj_path</code> chạy, lưu CSV, phân tích rung</td></tr>
   <tr><td><code>request(title, data)</code></td><td>Gửi bất kỳ lệnh SDK nào, trả về <code>data</code> của câu trả lời</td></tr>
   <tr><td><code>Tron2.check_reach(arm, xyz)</code></td><td>Kiểm tra điểm có trong vùng với tới không</td></tr>
 </table>
 <p>Lỗi từ robot được ném ra dưới dạng <code>RobotError</code> (kèm gợi ý nếu robot chưa ở High-Level Dev).</p>
+<div class="note"><b>Có cần tự tính động học thuận / ngược không?</b> Không, với các điểm đã dạy: lúc dạy, robot tự tính (qua <code>movep</code>), chương trình chỉ đọc lại góc khớp rồi chạy <code>servoj</code>. Chỉ cần động học ngược khi đích là tọa độ <b>chưa dạy</b> (VD vị trí kẹo do camera tìm ra) — khi đó dùng <code>move_arm</code> / <code>servop</code> để robot tự tính, hoặc đi bằng góc khớp tới phía trên vùng gắp rồi hạ xuống bằng <code>move_arm</code>.</div>
 
 <!-- ===================================================== -->
-<h2>6. XỬ LÝ SỰ CỐ</h2>
+<h2>6. ĐO RUNG</h2>
+<h3>6.1 Công cụ</h3>
+<table>
+  <tr><th>Lệnh</th><th>Đo gì</th></tr>
+  <tr><td><code>python3 ab_demo.py run --khop --ghi rung.csv</code></td><td>Rung khi chạy bằng chương trình (<code>servoj</code>)</td></tr>
+  <tr><td><code>python3 ab_demo.py do-rung</code></td><td>(1) Tay <b>đứng yên</b> 5 s, (2) tay đi tới A và về bằng <b><code>movej</code> của robot</b> — không dùng lệnh của chương trình. Dùng để so sánh</td></tr>
+</table>
+<p>Bảng in ra cuối mỗi lần đo:</p>
+<pre>  khop      rung (do, RMS)   tan so ~Hz   rung luc (Nm, RMS)   lech lon nhat so voi lenh (do)
+  phai 7 (#13)      0.047           6.1             0.137              0.84</pre>
+<ul>
+  <li><b>rung (độ)</b>: biên độ dao động nhanh của khớp. Dưới 0,01° coi như không rung.</li>
+  <li><b>tần số</b>: số lần dao động mỗi giây. Đo đúng tới ~25 Hz.</li>
+  <li><b>rung lực</b>: dao động mô-men khớp (Nm).</li>
+  <li><b>lệch so với lệnh</b>: tay đi sau lệnh khi đang chạy (bình thường 1–2°); điểm dừng được bù lại.</li>
+</ul>
+
+<h3>6.2 Kết quả đo (02/12/2026)</h3>
+<table>
+  <tr><th>Khớp (rung, độ RMS)</th><th>Phải, đứng yên</th><th>Phải, <code>movej</code> robot</th><th>Phải, <code>--khop</code> chậm</th><th>Trái, <code>movej</code> robot</th><th>Trái, <code>--khop</code> chậm</th></tr>
+  <tr><td>Cổ tay — khớp 7</td><td>~0</td><td>0,037</td><td>0,047</td><td>0,027</td><td>0,055</td></tr>
+  <tr><td>Khuỷu — khớp 4</td><td>~0</td><td>0,023</td><td>0,022</td><td>0,022</td><td>0,028</td></tr>
+  <tr><td>Vai — khớp 1</td><td>~0</td><td>0,015</td><td>0,018</td><td>0,015</td><td>0,021</td></tr>
+  <tr><td>Tần số</td><td>—</td><td>7–9 Hz</td><td>6–9 Hz</td><td>7–8 Hz</td><td>5–8 Hz</td></tr>
+</table>
+<div class="ok"><b>Kết luận:</b> khi tay di chuyển có dao động nhỏ ~0,03–0,06° ở 6–10 Hz (đầu tay lắc ~0,3–0,7 mm), rõ nhất ở khớp cổ tay 7. Dao động này có ở <b>cả 2 tay</b> (kẹp gốc và đầu hút), có cả khi <b>robot tự chạy <code>movej</code></b>, không giảm khi giảm gia tốc 3,5 lần, và không có khi đứng yên. Vậy đây là <b>đặc tính của tay TRON 2</b> (bộ điều khiển khớp / hộp số), không do chương trình hay đầu hút. <code>run --khop</code> đã mượt ngang <code>movej</code> của robot.<br>
+Muốn giảm thêm: hỏi LimX về mức rung bình thường và khả năng chỉnh độ cứng khớp (Kp, Kd) ở High-Level Dev (gửi kèm bảng trên); kiểm tra ốc bắt đầu tay, độ rơ cổ tay.</div>
+
+<!-- ===================================================== -->
+<h2>7. TẢI ĐẦU TAY (PAYLOAD) — <code>tai.py</code></h2>
+<p>Bộ điều khiển dùng khối lượng và trọng tâm của đồ gắn ở đầu tay (kẹp, đầu hút) để bù trọng lực. Thay đồ gắn thì phải khai báo lại.</p>
+<pre>python3 tai.py xem                                   # chỉ đọc: tải 2 tay + chế độ mềm (compliance)
+python3 tai.py dat --arm right --kg 0.45 --cz 0.06   # khai báo: 0,45 kg, trọng tâm cách mặt bích 6 cm
+python3 tai.py tu-do --arm right                     # robot tự đo tải (tay có thể tự cử động!)</pre>
+<p><b>Ý nghĩa thông số:</b> <code>m</code> = khối lượng (kg); <code>mc_x, mc_y, mc_z</code> = khối lượng × khoảng cách từ mặt bích cổ tay tới trọng tâm (kg·m), theo hệ tọa độ đầu tay. Cấu hình hiện tại trên robot có mc_z âm (trọng tâm phía đầu dụng cụ).</p>
+<table>
+  <tr><th>Cấu hình đọc được (02/12/2026)</th><th>m (kg)</th><th>mc (kg·m)</th><th>Trọng tâm (cm)</th></tr>
+  <tr><td>Tay trái (kẹp LimX)</td><td>0,511</td><td>(0,0119; 0,0040; −0,0352)</td><td>(2,3; 0,8; −6,9)</td></tr>
+  <tr><td>Tay phải (4 đầu hút)</td><td>0,530</td><td>(−0,0002; 0; −0,0335)</td><td>(0; 0; −6,3)</td></tr>
+</table>
+<p>Chế độ mềm (compliance): <b>tắt</b>. Nếu cân cụm đầu hút (gồm giá, đầu nối, ống khí) khác 0,53 kg nhiều thì khai báo lại.</p>
+<p><b>Làm trên giao diện web:</b> <code>http://10.192.1.2:8080</code> → <b>Robot Control</b> → <b>Payload Identification</b>: <b>Get current payload</b> (xem), <b>Fit left/right arm</b> (tự đo), nhập 4 ô rồi <b>Set left/right arm</b> (khai báo). <b>Kiểm tra</b>: để tay đứng yên, không chạm gì, bấm <b>Get end-effector force</b> — khai báo đúng thì lực gần 0 (lệch ~1 N theo phương đứng ≈ sai ~0,1 kg). Cùng trang có <b>Drag Teaching Mode</b> (robot ở Idle, cầm tay robot kéo đi; thoát bằng <span class="key">L1 + X</span>).</p>
+
+<!-- ===================================================== -->
+<h2>8. XỬ LÝ SỰ CỐ</h2>
 <table>
   <tr><th style="width:40%">Thông báo / hiện tượng</th><th>Cách xử lý</th></tr>
   <tr><td><code>fail_is_not_develop_mode</code></td><td>Chuyển robot sang High-Level Dev</td></tr>
   <tr><td><code>CANH BAO: lenh movep chi chay khi CA 2 dau tay ...</code></td><td>Chưa lưu tư thế chuẩn bị → làm mục 4.1</td></tr>
-  <tr><td><code>Khong doc duoc goc khop qua SDK</code> khi chạy <code>luu-chuan-bi</code></td><td>Chạy <code>ros2 topic echo /joint_states --once</code>, gửi kết quả cho người phụ trách để đối chiếu thứ tự khớp (không tự lưu)</td></tr>
+  <tr><td><code>Chua co goc khop cua: A, A_tren, B, B_tren</code></td><td>File điểm dạy bằng bản cũ → <code>hoc-khop</code> hoặc dạy lại bằng <code>teach</code></td></tr>
+  <tr><td><code>Lenh khong hop le</code> khi dạy điểm</td><td>Gõ đúng mẫu: <code>x+</code>, <code>x+ 5</code>, <code>step 2</code>… (không gõ dấu <code>|</code>)</td></tr>
+  <tr><td><code>servoj_path: quy dao vuot gioi han khop</code></td><td>Đường cong qua các điểm vượt giới hạn khớp → dạy điểm khác, thêm độ cao <code>--cao</code> hợp lý</td></tr>
+  <tr><td><code>!! may gui khong kip nhip</code></td><td>Chạy trên 10.192.1.4, không chạy trên laptop qua Wi-Fi; tắt chương trình nặng khác</td></tr>
+  <tr><td><code>tai A: lech</code> vài mm trở lên</td><td>Kiểm tra đã chép <b>cả</b> <code>tron2_arm.py</code> bản mới; nếu điểm học bằng <code>hoc-khop</code> thì dạy lại bằng <code>teach</code></td></tr>
+  <tr><td>Tay rung nhẹ khi di chuyển</td><td>Bình thường ở mức 0,03–0,06° (mục 6). Muốn êm hơn: <code>--gia-toc 1.5</code> hoặc <code>0.8</code></td></tr>
   <tr><td><code>movep bi chan truoc khi gui: ... ngoai vung</code></td><td>Điểm vượt vùng với tới → nhích ngược lại, hoặc dời vật vào trong vùng</td></tr>
   <tr><td><code>LOI: movep: fail_...</code></td><td>Robot không tính được tư thế ở điểm đó → lùi lại 1 bước, chọn điểm gần hơn</td></tr>
-  <tr><td><code>Tay ... chua toi dich ... lech ...</code></td><td>Tay bị vướng → gõ <code>p</code> xem vị trí, kiểm tra vật cản</td></tr>
-  <tr><td>Thường xuyên <code>CANH BAO: ... dung lech ... mm</code></td><td>Tay bị trọng lực kéo lệch → dạy lại điểm bù sai số, hoặc kiểm tra chế độ tay mềm (<code>request_get_compliant_enable</code>)</td></tr>
-  <tr><td>Tay đi ngược hướng so với bảng lệnh</td><td>Dừng, báo người phụ trách</td></tr>
   <tr><td><code>Khong ket noi duoc ws://10.192.1.2:5000</code></td><td>Kiểm tra mạng, <code>ping 10.192.1.2</code></td></tr>
+  <tr><td><code>tai.py: command not found</code></td><td>Gõ đủ <code>python3 tai.py ...</code></td></tr>
   <tr><td>Postman: tìm không thấy lệnh vừa gửi</td><td>Chưa bấm Send, hoặc dán vào ô Search thay vì ô Compose message</td></tr>
 </table>
 
 <!-- ===================================================== -->
-<h2>7. AN TOÀN</h2>
+<h2>9. AN TOÀN</h2>
 <ul>
   <li>Luôn có một người cầm tay cầm, sẵn sàng dừng khẩn cấp (nhấn đồng thời 2 joystick). Lệnh <code>request_emgy_stop</code> của SDK chỉ có tác dụng khi robot đang Idle.</li>
-  <li>Thử lần đầu: dùng <code>run</code> (có chờ Enter), tốc độ mặc định 5 cm/s. Chỉ dùng <code>--auto</code>, tăng tốc độ hoặc lặp nhiều lần khi đã chạy an toàn.</li>
-  <li><code>chuan-bi</code> nâng tay từ buông thõng lên khuỷu 90° — chuyển động lớn, đứng xa.</li>
-  <li>Không ai đứng trong tầm với của tay robot khi chương trình chạy.</li>
-  <li>Sau khi dạy điểm, không xê dịch robot, bàn hay vật mốc; nếu có thì dạy lại.</li>
+  <li>Thử lần đầu: không dùng <code>--auto</code> (chờ Enter từng đoạn), tốc độ mặc định. Chỉ tăng <code>--toc-khop</code>, <code>--gia-toc</code>, giảm <code>--t-doan</code> khi đã chạy an toàn; tăng từng chút một.</li>
+  <li><code>chuan-bi</code> và đoạn đầu của <code>run --khop</code> có thể là chuyển động lớn (từ tay buông thõng) — đứng xa. Nên chạy <code>chuan-bi</code> trước.</li>
+  <li>Đoạn đi ngang (trên A → trên B) là đường cong, có thể võng thấp hơn đường thẳng một chút — kiểm tra khoảng cách tới mặt bàn khi chạy lần đầu.</li>
+  <li><code>tai.py tu-do</code> / <b>Fit</b> trên web: tay có thể tự cử động — dọn trống, đứng xa.</li>
+  <li>Không ai đứng trong tầm với của tay robot khi chương trình chạy. Sau khi dạy điểm, không xê dịch robot, bàn hay vật mốc; nếu có thì dạy lại.</li>
 </ul>
 
 <!-- ===================================================== -->
-<h2>8. BƯỚC TIẾP THEO</h2>
+<h2>10. BƯỚC TIẾP THEO</h2>
 <ol>
-  <li><b>Gắp – thả vật thật:</b> <code>python3 ab_demo.py run --kep</code>. Kẹp trượt thì dạy điểm A thấp hơn 0,5–1 cm; bóp chặt quá thì <code>--luc 20</code>.</li>
-  <li><b>Phân loại kẹo xanh / đỏ bằng camera:</b> lấy ảnh camera đầu (topic ROS 2), nhận diện màu, đổi tọa độ ảnh sang tọa độ robot (hiệu chuẩn bằng cách dùng <code>teach</code> chạm đầu kẹp vào 4–6 điểm trên bàn), rồi gọi <code>move_arm("left" nếu xanh, "right" nếu đỏ, [x, y, z])</code> và <code>gripper()</code>.</li>
+  <li><b>Gắp – thả vật thật bằng tay trái (kẹp):</b> <code>python3 ab_demo.py --file diem_trai.json run --khop --kep</code>. Kẹp trượt thì dạy điểm A thấp hơn 0,5–1 cm; bóp chặt quá thì <code>--luc 20</code>.</li>
+  <li><b>Hút – thả bằng tay phải:</b> nối lệnh bật / tắt đầu hút (<code>hut.py</code>, xem tài liệu ESP32 đầu hút) vào vị trí đóng / mở kẹp.</li>
+  <li><b>Phân loại kẹo xanh / đỏ bằng camera:</b> lấy ảnh camera đầu (topic ROS 2), nhận diện màu, đổi tọa độ ảnh sang tọa độ robot (hiệu chuẩn bằng cách dùng <code>teach</code> chạm đầu kẹp vào 4–6 điểm trên bàn), đi bằng góc khớp tới phía trên vùng gắp rồi <code>move_arm()</code> hạ xuống đúng vị trí.</li>
+  <li>Hỏi LimX về mức rung khi di chuyển (mục 6.2).</li>
 </ol>
 
 <h3>Các file liên quan</h3>
 <table>
   <tr><th>File</th><th>Nội dung</th></tr>
-  <tr><td><code>tron2/tools/tron2_arm.py</code></td><td>Thư viện điều khiển tay</td></tr>
-  <tr><td><code>tron2/tools/ab_demo.py</code></td><td>Chương trình dạy điểm và chạy A → B</td></tr>
-  <tr><td><code>tron2/tools/diem_ab.json</code> (trên robot)</td><td>Tư thế chuẩn bị và các điểm đã dạy (tạo tự động, không đưa lên Git)</td></tr>
+  <tr><td><code>tron2/tools/tron2_arm.py</code></td><td>Thư viện điều khiển tay (movej, movep, servoj_path, ghi và phân tích rung)</td></tr>
+  <tr><td><code>tron2/tools/ab_demo.py</code></td><td>Dạy điểm, chạy A → B (<code>run</code>, <code>run --khop</code>), <code>hoc-khop</code>, <code>do-rung</code></td></tr>
+  <tr><td><code>tron2/tools/tai.py</code></td><td>Xem / khai báo / tự đo tải đầu tay</td></tr>
+  <tr><td><code>diem_ab.json</code>, <code>diem_trai.json</code> (trên robot)</td><td>Tư thế chuẩn bị, điểm đã dạy (tọa độ + góc khớp). Tạo tự động, không đưa lên Git</td></tr>
+  <tr><td><code>*.csv</code> (trên robot)</td><td>Số liệu đo rung (<code>--ghi</code>)</td></tr>
   <tr><td><code>tron2/tools/kep.py</code></td><td>Điều khiển kẹp LimX từ terminal</td></tr>
-  <tr><td><code>tron2/TRON_2_SDK_Development_Guide.md</code></td><td>Tài liệu SDK gốc của LimX (mục 3.5–3.7: lệnh cho robot 2 tay)</td></tr>
+  <tr><td><code>tron2/TRON_2_SDK_Development_Guide.md</code></td><td>Tài liệu SDK gốc của LimX (mục 3.5–3.7: lệnh cho robot 2 tay; 3.6.8 compliance; 3.6.9 payload)</td></tr>
 </table>
 
 <p class="center"><i>— Hết —</i></p>
