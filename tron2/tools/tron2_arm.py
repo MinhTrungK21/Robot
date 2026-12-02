@@ -50,6 +50,9 @@ class Tron2:
                 raise SystemExit(f"Khong ket noi duoc {url}: {e}\n"
                                  "Kiem tra: noi Wi-Fi/LAN robot, ping 10.192.1.2")
         self.ws = conn
+        self._rec = None            # danh sach ban ghi khi dang ghi (rec_start)
+        self._rec_pending = {}
+        self._rec_seg = ""
         self.accid = accid or self._wait_accid()
         self.info = {}
         self._log(f"Da ket noi robot {self.accid}")
@@ -63,7 +66,37 @@ class Tron2:
         msg = json.loads(self.ws.recv())
         if msg.get("title") == "notify_robot_info":
             self.info = msg.get("data", {})
+        elif self._rec_pending and msg.get("guid") in self._rec_pending:
+            t, seg, cmd = self._rec_pending.pop(msg["guid"])
+            d = msg.get("data", {})
+            if self._rec is not None and "q" in d:
+                self._rec.append((t, seg, cmd, list(d["q"][:14]), list(d.get("dq", [0] * 14)[:14]),
+                                  list(d.get("tau", [0] * 14)[:14])))
         return msg
+
+    # ------------------------------------------------------------ ghi chuyen dong that (do rung)
+    def rec_start(self):
+        """Bat dau ghi: trong servoj_path, cu 5 lenh servoj (~60 lan/s) hoi goc khop that 1 lan."""
+        self._rec = []
+        self._rec_pending = {}
+        self._rec_t0 = time.perf_counter()
+
+    def _rec_ask(self, cmd):
+        guid = uuid.uuid4().hex
+        self._rec_pending[guid] = (time.perf_counter() - self._rec_t0, self._rec_seg, list(cmd))
+        self.ws.send(json.dumps({"accid": self.accid, "title": "request_get_joint_state",
+                                 "timestamp": int(time.time() * 1000), "guid": guid, "data": {}}))
+
+    def rec_stop(self, path=None):
+        """Dung ghi, luu CSV (neu co path), tra ve danh sach ban ghi."""
+        self._drain()
+        rec, self._rec, self._rec_pending = self._rec or [], None, {}
+        if path:
+            with open(path, "w", encoding="utf-8") as fo:
+                fo.write("t,doan," + ",".join(f"{p}{i}" for p in ("lenh", "q", "dq", "tau") for i in range(14)) + "\n")
+                for t, seg, cmd, q, dq, tau in rec:
+                    fo.write(f"{t:.4f},{seg}," + ",".join(f"{v:.6f}" for v in cmd + q + dq + tau) + "\n")
+        return rec
 
     def _wait_accid(self):
         end = time.time() + self.timeout
@@ -324,9 +357,17 @@ class Tron2:
                   + (f", loc {filt}" if filt < 1.0 else ""))
         filt = float(min(max(filt, 0.05), 1.0))
 
+        dem = [0]
+
         def send(q):
             self.request("request_servoj", {"q": list(q) + list(head), "filter_ratio": filt},
                          expect_reply=False)
+            if self._rec is not None:
+                dem[0] += 1
+                if dem[0] % 5 == 0:
+                    self._rec_ask(q)
+                    if dem[0] % 15 == 0:
+                        self._drain()
 
         # chay: moi lenh gui dung moc thoi gian t0 + i/rate (ngu gan het, 1 ms cuoi cho ban de dung gio)
         dt_n = 1.0 / rate
@@ -437,6 +478,41 @@ class Tron2:
         self._check("gripper", self.request("request_set_limx_2fclaw_cmd", {
             f"{p}_opening": int(opening), f"{p}_speed": int(speed), f"{p}_force": int(force)}))
         time.sleep(wait_s)
+
+
+def phan_tich_rung(rec, top=4):
+    """Tu ban ghi rec_stop(): tim khop rung. Tra ve chuoi bao cao.
+    Rung = phan dao dong nhanh cua (goc that - goc lenh) sau khi tru trung binh truot ~0,15 s.
+    Duoi ~0.01 do coi nhu khong rung."""
+    if len(rec) < 20:
+        return "  (it du lieu qua, khong phan tich duoc)"
+    ts = [r[0] for r in rec]
+    T = ts[-1] - ts[0]
+    fs = (len(rec) - 1) / T if T > 0 else 0
+    W = 4                                                    # trung binh truot 9 mau (~0,15 s)
+    out = [f"  {len(rec)} mau trong {T:.1f} s (~{fs:.0f} mau/s)"]
+    rows = []
+    for j in range(14):
+        q = [r[3][j] for r in rec]
+        cmd = [r[2][j] for r in rec]
+        tau = [r[5][j] for r in rec]
+        res, rest = [], []
+        e = [x - c for x, c in zip(q, cmd)]                  # sai lech that - lenh (duong di da bi tru)
+        for i in range(W, len(q) - W):
+            res.append(e[i] - sum(e[i - W:i + W + 1]) / (2 * W + 1))
+            rest.append(tau[i] - sum(tau[i - W:i + W + 1]) / (2 * W + 1))
+        rms = (sum(x * x for x in res) / len(res)) ** 0.5
+        rmst = (sum(x * x for x in rest) / len(rest)) ** 0.5
+        cross = sum(1 for a, b in zip(res, res[1:]) if a * b < 0)
+        f = cross / 2 / T if T > 0 else 0
+        bam = max(abs(a - b) for a, b in zip(q, cmd))
+        rows.append((rms, j, f, rmst, bam))
+    rows.sort(reverse=True)
+    out.append("  khop      rung (do, RMS)   tan so ~Hz   rung luc (Nm, RMS)   lech lon nhat so voi lenh (do)")
+    for rms, j, f, rmst, bam in rows[:top]:
+        ten = f"{'trai' if j < 7 else 'phai'} {j % 7 + 1} (#{j})"
+        out.append(f"  {ten:<11} {math.degrees(rms):>10.3f}      {f:>8.1f}        {rmst:>10.3f}          {math.degrees(bam):>8.2f}")
+    return "\n".join(out)
 
 
 def _wait_until(t_target):

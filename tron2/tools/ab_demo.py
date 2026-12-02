@@ -39,7 +39,7 @@ import math
 import os
 import sys
 
-from tron2_arm import Tron2, RobotError, fmt
+from tron2_arm import Tron2, RobotError, fmt, phan_tich_rung
 
 FILE_DIEM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "diem_ab.json")
 TRUC = {"x": 0, "y": 1, "z": 2}
@@ -268,6 +268,8 @@ def run_khop(args, d, r):
         else:
             print(f"\n>> {ten}")
 
+    if args.ghi:
+        r.rec_start()
     try:
         for lan in range(args.lap):
             print(f"\n===== Lan {lan + 1}/{args.lap} =====")
@@ -275,6 +277,7 @@ def run_khop(args, d, r):
                 r.gripper(arm, 100)
             for i, (ten, pts) in enumerate(doan):
                 buoc(ten)
+                r._rec_seg = str(i + 1)
                 r.servoj_path(pts, speed=args.toc_khop, min_seg=args.t_doan, rate=args.hz, bu=args.bu, filt=args.loc,
                                max_vel=args.van_toc, max_acc=args.gia_toc)
                 if i == 0 and args.kep:
@@ -299,6 +302,17 @@ def run_khop(args, d, r):
         print("\nDa dung theo yeu cau. Tay robot dung o diem servoj cuoi cung.")
     except RobotError as e:
         print(f"\nLOI: {e}\nDa dung. Kiem tra robot truoc khi chay lai.")
+    finally:
+        if args.ghi:
+            rec = r.rec_stop(args.ghi)
+            print(f"\n=== PHAN TICH RUNG (da luu {len(rec)} mau vao {args.ghi}) ===")
+            print("Ca luot:")
+            print(phan_tich_rung(rec))
+            for i, (ten, _) in enumerate(doan):
+                sub = [x for x in rec if x[1] == str(i + 1)]
+                if sub:
+                    print(f"Doan {i + 1} ({ten}):")
+                    print(phan_tich_rung(sub, top=2))
 
 
 def Tron2_dist(a, b):
@@ -406,6 +420,7 @@ def main():
     ru.add_argument("--auto", action="store_true", help="khong dung cho Enter")
     ru.add_argument("--khop", action="store_true", help="chay theo GOC KHOP: servoj 300 Hz, spline lien mach (muot nhat, giong gap keo)")
     ru.add_argument("--toc-khop", type=float, default=0.5, help="toc do khop trung binh rad/s cho --khop (mac dinh 0.5)")
+    ru.add_argument("--ghi", metavar="FILE.csv", help="--khop: ghi goc khop THAT ~60 lan/s ra CSV va phan tich khop nao rung")
     ru.add_argument("--loc", type=float, default=1.0, help="--khop: filter_ratio cua servoj 0.05..1 (1 = khong loc; thu 0.5, 0.3 neu rung)")
     ru.add_argument("--van-toc", type=float, default=1.2, help="--khop: van toc khop toi da rad/s (mac dinh 1.2)")
     ru.add_argument("--gia-toc", type=float, default=3.0, help="--khop: gia toc khop toi da rad/s2 (mac dinh 3.0; giam de bot rung)")
