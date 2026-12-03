@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Hướng dẫn xây dựng bản đồ cho TRON 2 hai chân</title>
+<style>
+  body { font-family: "Times New Roman", serif; font-size: 13pt; line-height: 1.45; max-width: 900px; margin: 30px auto; color: #000; }
+  h1 { font-size: 20pt; text-align: center; color: #1f3864; margin-bottom: 4px; }
+  h2 { font-size: 16pt; color: #1f3864; border-bottom: 2px solid #1f3864; padding-bottom: 3px; margin-top: 28px; }
+  h3 { font-size: 14pt; color: #2e5597; margin-top: 18px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 14px; }
+  th, td { border: 1px solid #555; padding: 5px 8px; vertical-align: top; text-align: left; }
+  th { background: #d9e2f3; }
+  .center { text-align: center; }
+  .warn { border: 1px solid #c00000; background: #fde9e9; padding: 8px 12px; margin: 10px 0; }
+  .note { border: 1px solid #bf8f00; background: #fff2cc; padding: 8px 12px; margin: 10px 0; }
+  .ok { border: 1px solid #38761d; background: #e2f0d9; padding: 8px 12px; margin: 10px 0; }
+  pre { font-family: Consolas, monospace; font-size: 11pt; background: #f2f2f2; border: 1px solid #ccc; padding: 8px 10px; white-space: pre-wrap; }
+  code { font-family: Consolas, monospace; background: #eee; padding: 0 3px; }
+</style>
+</head>
+<body>
+
+<h1>HƯỚNG DẪN XÂY DỰNG BẢN ĐỒ CHO TRON 2 HAI CHÂN</h1>
+<p class="center"><i>Quét bản đồ 3D bằng LiDAR với bộ điều hướng mã nguồn mở của LimX (<code>tron2-navigation-ros2</code> v1.1.0). Phiên bản 1.0, ngày 03/12/2026</i></p>
+
+<table>
+  <tr><th style="width:32%">Mục đích</th><td>Cho robot đi một vòng quanh khu vực (văn phòng, xưởng, hành lang) để tạo bản đồ đám mây điểm 3D. Bản đồ dùng để định vị robot, sau này dùng để robot tự đi</td></tr>
+  <tr><th>Robot</th><td>TRON 2 cấu hình hai chân (mã SN dạng <code>SF_TRON2…</code>). Xem SN ở <code>http://10.192.1.2:8080</code></td></tr>
+  <tr><th>Phần mềm</th><td>LimX: <code>tron2-navigation-ros2</code>, <code>tron2-navigation-fastlio-gpl</code>, <code>tron2-navigation-pct-gpl</code> (cùng bản v1.1.0)</td></tr>
+  <tr><th>Máy chạy</th><td>Máy Orin NX trong robot (Ubuntu 22.04 aarch64, ROS 2 Humble), thường ở <code>10.192.1.3</code></td></tr>
+  <tr><th>Tình trạng</th><td>⏳ <b>Chưa thử trên robot hai chân.</b> Tài liệu viết từ mã nguồn và tài liệu của LimX. Khi chạy thật, ghi lại kết quả vào mục 10</td></tr>
+</table>
+
+<!-- ===================================================== -->
+<h2>1. ĐIỀU CẦN BIẾT TRƯỚC</h2>
+
+<div class="ok"><b>Phần quét bản đồ dùng được cho bản hai chân.</b> Phần mềm quét (FAST-LIO) chỉ dùng hai nguồn dữ liệu của LiDAR: đám mây điểm và cảm biến IMU gắn sẵn trong LiDAR. Nó không đọc gì từ chân hay bánh của robot. Vì vậy, chỉ cần robot có <b>đúng loại LiDAR RoboSense RSFAIRY</b> và máy Orin NX là quét được bản đồ, bất kể robot là bản hai chân hay bánh-chân.</div>
+
+<div class="warn"><b>Phần tự đi (<code>navi.sh nav</code> / <code>go</code>) KHÔNG dùng cho bản hai chân.</b> Bộ của LimX viết và chỉnh cho bản <b>bánh-chân</b> (SN <code>WF_…</code>):
+<ul>
+  <li>Script và cầu nối lệnh <b>chỉ chấp nhận SN dạng <code>WF_&lt;MODEL&gt;_&lt;ID&gt;</code></b>, nên SN bản hai chân bị từ chối.</li>
+  <li>Hướng lắp LiDAR (<code>BASE_YAW_OFFSET_DEG=60</code>), tốc độ, cách tránh vật cản và leo cầu thang đều chỉnh cho bản bánh-chân.</li>
+</ul>
+<b>Không sửa code để bỏ qua phần kiểm tra SN.</b> Muốn robot hai chân tự đi, phải hỏi LimX trước (mục 7).</div>
+
+<h3>1.1 Bản đồ gồm những gì</h3>
+<pre>
+ LiDAR RSFAIRY ──► FAST-LIO (quét) ──► ./navi.sh save ──► &lt;ten&gt;.pcd               bản đồ đầy đủ (tầm 100 m), dùng để ĐỊNH VỊ
+ (điểm + IMU)                                      ├──► &lt;ten&gt;.pct-source.pcd    bản đồ gần (tầm 15 m), dùng để LẬP ĐƯỜNG
+                                                   └──► &lt;ten&gt;.map-pair.json     "phiếu" ghép đôi 2 file (mã SHA-256)
+                                   ./navi.sh pct ──► map.pickle               bản đồ cắt lớp theo độ cao (cho cầu thang, nhiều tầng)
+</pre>
+<p>Hai file PCD được tạo trong <b>cùng một lần quét</b> và có cùng hệ tọa độ (<code>camera_init</code>). Phần mềm không cho ghép file của hai lần quét khác nhau.</p>
+
+<!-- ===================================================== -->
+<h2>2. KIỂM TRA ĐIỀU KIỆN</h2>
+
+<table>
+  <tr><th style="width:30%">Điều kiện</th><th>Kiểm tra bằng</th><th style="width:28%">Kết quả cần có</th></tr>
+  <tr><td>Đúng robot hai chân</td><td>Mở <code>http://10.192.1.2:8080</code>, xem SN</td><td>SN của robot hai chân, <b>không phải</b> <code>DACH_TRON2B_531</code></td></tr>
+  <tr><td>SSH được vào máy Orin</td><td><code>ssh guest@10.192.1.3</code> (mật khẩu <code>123456</code>)</td><td>Đăng nhập được</td></tr>
+  <tr><td>Hệ điều hành, chip</td><td><code>uname -m; lsb_release -d; ls /opt/ros</code></td><td><code>aarch64</code>, Ubuntu 22.04, có <code>humble</code></td></tr>
+  <tr><td>GPU, CUDA (để tạo <code>map.pickle</code>)</td><td><code>cat /proc/device-tree/model; ls /usr/local/ | grep cuda</code></td><td>Jetson Orin, có thư mục <code>cuda…</code></td></tr>
+  <tr><td><b>Có LiDAR RoboSense</b></td><td><code>systemctl status camera-mros.service</code><br><code>pgrep -af rslidar</code><br><code>sudo tcpdump -i any -c 5 udp port 6699</code></td><td>Có tiến trình <code>rslidar_sdk_node</code>, hoặc có gói tin UDP ở cổng 6699</td></tr>
+  <tr><td>Quyền sudo</td><td><code>sudo -v</code></td><td>Không báo lỗi. Nếu <code>guest</code> không có sudo, hỏi LimX</td></tr>
+  <tr><td>Internet (chỉ để cài)</td><td><code>ping -c 2 github.com</code></td><td>Có trả lời</td></tr>
+</table>
+
+<div class="note">Nếu <b>không có LiDAR</b> (không có <code>rslidar</code>, không có gói tin cổng 6699), không làm được các mục 3–6. Xem mục 8.<br>
+Cổng UDP của LiDAR RSFAIRY: điểm <code>6699</code>, thông tin <code>7788</code>, IMU <code>6688</code> (trong <code>RSLIDAR_SDK_ROS2/config/config.yaml</code>).</div>
+
+<!-- ===================================================== -->
+<h2>3. CÀI ĐẶT (LÀM MỘT LẦN)</h2>
+
+<p>Chạy trên máy Orin, cần Internet. Mạng robot thường không có Internet, nên phải nối máy Orin vào Wi-Fi hoặc dây mạng có Internet.</p>
+<pre>
+ssh guest@10.192.1.3
+mkdir -p ~/tron2-navigation-workspace && cd ~/tron2-navigation-workspace
+git clone https://github.com/limxdynamics/tron2-navigation-ros2.git
+cd tron2-navigation-ros2
+
+# Bước 1: tự tải 2 repo GPL (FAST-LIO, PCT) bản v1.1.0 và kiểm tra mã
+./deployment/link_external_gpl_sources.sh --fetch --verify-only
+
+# Bước 2: cài thư viện + build cả 3 repo + chạy test (lâu, có thể &gt; 1 giờ)
+./install.sh full-nx --bootstrap --jobs 4 --with-tests
+#   Đã có sẵn ROS 2 Humble đầy đủ thì bỏ --bootstrap.
+#   Chỉ kiểm tra môi trường, không cài gì: thêm --preflight-only
+
+# Bước 3: file cấu hình riêng của robot (không đưa lên git)
+cp config/navigation.env.example config/navigation.env
+nano config/navigation.env
+</pre>
+<p>Thư mục sau khi cài:</p>
+<pre>
+~/tron2-navigation-workspace/
+  tron2-navigation-ros2/          &lt;- chạy ./navi.sh ở đây
+  tron2-navigation-fastlio-gpl/
+  tron2-navigation-pct-gpl/
+</pre>
+
+<h3>3.1 Các dòng trong <code>navigation.env</code> dùng cho việc quét</h3>
+<table>
+  <tr><th style="width:42%">Dòng</th><th>Ý nghĩa</th></tr>
+  <tr><td><code>ROS_DOMAIN_ID="26"</code></td><td>"Kênh" ROS 2. Laptop xem bản đồ phải đặt cùng số</td></tr>
+  <tr><td><code>MAPPING_LOCALIZATION_MAX_DISTANCE="100"</code></td><td>Tầm xa giữ lại trong bản đồ định vị (m)</td></tr>
+  <tr><td><code>MAPPING_REGISTRATION_MAX_DISTANCE="15"</code></td><td>Tầm dùng để khớp từng lần quét vào bản đồ (m). Nhỏ hơn thì ổn định hơn ở chỗ gần</td></tr>
+  <tr><td><code>MAPPING_PCT_MAX_DISTANCE="15"</code></td><td>Tầm giữ lại trong bản đồ lập đường (m)</td></tr>
+  <tr><td><code>MAPPING_PCT_RESOLUTION="0.1"</code></td><td>Độ phân giải <code>map.pickle</code> (m). Bản đồ rộng làm Orin 16 GB thiếu RAM thì tăng lên <code>0.2</code>–<code>0.4</code></td></tr>
+  <tr><td><code>WEBSOCKET_URL</code>, <code>WEBSOCKET_ROBOT_ACCID</code></td><td>Chỉ dùng khi robot <b>tự đi</b>. Việc quét không cần, cứ để nguyên</td></tr>
+</table>
+
+<!-- ===================================================== -->
+<h2>4. QUÉT BẢN ĐỒ</h2>
+
+<h3>4.1 Chuẩn bị khu vực</h3>
+<ul>
+  <li>Dọn đường đi, càng ít người đi lại càng tốt. Người di chuyển để lại "bóng ma" trong bản đồ.</li>
+  <li>Quyết định trước cửa nào mở, cửa nào đóng, và giữ nguyên như vậy khi robot làm việc sau này.</li>
+  <li>Ánh sáng không quan trọng, vì LiDAR không dùng ánh sáng.</li>
+  <li>Pin đầy, có người cầm tay điều khiển, có người giữ nút dừng khẩn cấp.</li>
+</ul>
+
+<h3>4.2 Tắt dịch vụ LiDAR có sẵn của LimX</h3>
+<p>Robot có sẵn dịch vụ <code>camera-mros.service</code> chạy driver LiDAR riêng. Hai driver dùng chung cổng UDP, nên phải tắt dịch vụ này trước. Nếu không tắt, <code>navi.sh map</code> sẽ báo lỗi và dừng.</p>
+<pre>
+sudo systemctl stop camera-mros.service
+systemctl is-active camera-mros.service      # phải in: inactive
+</pre>
+<div class="note">Dịch vụ này cũng phục vụ camera của LimX. Quét xong, bật lại bằng <code>sudo systemctl start camera-mros.service</code>, hoặc khởi động lại robot (mục 4.8).</div>
+
+<h3>4.3 Cho robot đứng yên</h3>
+<p>Dùng tay cầm cho robot <b>đứng</b> ở điểm xuất phát. Điểm này sẽ là gốc tọa độ (0, 0) của bản đồ, nên chọn chỗ dễ nhớ, có thể đánh dấu bằng băng dính dưới sàn.</p>
+<div class="warn">Trong khoảng 5 giây đầu sau khi bắt đầu quét, robot phải <b>đứng yên hoàn toàn</b>. FAST-LIO dùng khoảng thời gian này để đo hướng trọng lực (<code>gravity_align_world: true</code>). Nếu robot lắc hoặc bước lúc này, cả bản đồ sẽ bị nghiêng.<br>
+Bản hai chân ở chế độ đứng có thể hơi đung đưa. Đợi robot đứng ổn rồi mới chạy lệnh quét.</div>
+
+<h3>4.4 Bắt đầu quét (cửa sổ SSH thứ nhất)</h3>
+<pre>
+cd ~/tron2-navigation-workspace/tron2-navigation-ros2
+./navi.sh map van_phong_t1          # tên: chữ, số, dấu chấm, gạch dưới, gạch ngang
+</pre>
+<p>Kết quả in ra:</p>
+<pre>
+MAPPING_NAME=van_phong_t1
+LOCALIZATION_MAP_OUTPUT=.../FAST_LIO/PCD/van_phong_t1.pcd
+PCT_SOURCE_MAP_OUTPUT=.../FAST_LIO/PCD/van_phong_t1.pct-source.pcd
+LOCALIZATION_RANGE=100m   REGISTRATION_RANGE=15m   PCT_SOURCE_RANGE=15m
+Starting RoboSense FAST-LIO mapping ...
+</pre>
+<p>Để cửa sổ này chạy, không đóng. Bỏ qua tham số tên thì tên tự đặt là <code>fairy_&lt;ngày_giờ&gt;</code>. Nếu tên đã có, lệnh không ghi đè mà báo lỗi.</p>
+
+<h3>4.5 Điều khiển robot đi quanh khu vực</h3>
+<table>
+  <tr><th style="width:30%">Nên</th><th>Lý do</th></tr>
+  <tr><td>Đi <b>chậm</b>, khoảng 0,3 m/s</td><td>Bước chân làm LiDAR rung. Đi chậm thì các lần quét chồng lên nhau nhiều hơn, bản đồ ít lệch</td></tr>
+  <tr><td><b>Xoay người từ từ</b></td><td>Xoay nhanh là nguyên nhân hay gặp nhất làm bản đồ bị "gãy"</td></tr>
+  <tr><td>Đi dọc tường, vào từng phòng, đi hết các lối</td><td>Chỗ nào robot chưa "nhìn" thấy thì bản đồ trống chỗ đó</td></tr>
+  <tr><td><b>Kết thúc tại điểm xuất phát</b></td><td>Bản FAST-LIO này <b>không có tự sửa vòng lặp</b> (loop closure). Sai số cộng dồn theo quãng đường. Quay về điểm đầu giúp nhìn ra bản đồ có bị lệch không</td></tr>
+  <tr><td>Chia khu vực lớn thành nhiều bản đồ nhỏ</td><td>Quãng đường dài thì sai số cộng dồn lớn. Ví dụ: mỗi tầng hoặc mỗi khu một bản đồ</td></tr>
+  <tr><td>Tránh hành lang dài trống trơn</td><td>Nơi không có đặc điểm gì để khớp thì FAST-LIO dễ "trượt". Nếu phải đi qua, đi thật chậm</td></tr>
+</table>
+
+<h3>4.6 Xem bản đồ đang được tạo (không bắt buộc)</h3>
+<p>Cần một laptop Ubuntu có ROS 2, cắm cùng mạng với robot:</p>
+<pre>
+export ROS_DOMAIN_ID=26
+rviz2
+#   Fixed Frame: camera_init
+#   Add -&gt; By topic: /Laser_map (bản đồ tích lũy), /cloud_registered (lần quét hiện tại), /path (đường đã đi)
+</pre>
+<p>Repo có sẵn <code>./navi.sh rviz</code>, nhưng lệnh này viết cho laptop ROS 2 <b>Foxy</b> và chủ yếu dùng để xem lúc robot tự đi. Máy Windows thì bỏ qua bước này, quét xong xem file ở mục 5.</p>
+
+<h3>4.7 Lưu bản đồ (cửa sổ SSH thứ hai)</h3>
+<p>Khi robot đã về điểm xuất phát và đứng yên:</p>
+<pre>
+ssh guest@10.192.1.3
+cd ~/tron2-navigation-workspace/tron2-navigation-ros2
+./navi.sh save
+</pre>
+<p>Lưu thành công thì in ra <code>DUAL_MAP_SAVE=PASS</code> và <code>下一步: ./navi.sh pct</code> (nghĩa là "bước tiếp theo: ./navi.sh pct"). Sau đó việc quét tự dừng. Có 3 file trong <code>FAST_LIO/PCD/</code>:</p>
+<pre>
+van_phong_t1.pcd               bản đồ định vị
+van_phong_t1.pct-source.pcd    bản đồ lập đường
+van_phong_t1.map-pair.json     phiếu ghép đôi
+</pre>
+<div class="note">Nếu báo <code>没有返回 success=true</code> (dịch vụ lưu không trả về thành công), việc quét <b>vẫn đang chạy</b>, chưa mất gì. Tìm nguyên nhân rồi chạy lại <code>./navi.sh save</code>.</div>
+
+<h3>4.8 Tạo bản đồ cắt lớp (cho việc lập đường đi)</h3>
+<pre>
+./navi.sh pct
+</pre>
+<p>Bước này đọc 3 file trên, dùng GPU (CUDA) để tạo <code>map.pickle</code>, rồi đặt bản đồ này làm bản đồ đang dùng. Bước này chỉ cần nếu sau này robot tự đi. Nếu chỉ cần bản đồ để xem hoặc định vị, có thể bỏ qua.</p>
+<p>Báo thiếu RAM thì sửa <code>MAPPING_PCT_RESOLUTION="0.4"</code> trong <code>config/navigation.env</code> rồi chạy lại.</p>
+
+<p>Cuối cùng, bật lại dịch vụ của LimX:</p>
+<pre>
+./navi.sh stop                                  # dừng hết tiến trình điều hướng (nếu còn)
+sudo systemctl start camera-mros.service
+</pre>
+
+<!-- ===================================================== -->
+<h2>5. LẤY BẢN ĐỒ VỀ VÀ KIỂM TRA</h2>
+<p>Trên laptop (PowerShell hoặc terminal):</p>
+<pre>
+scp guest@10.192.1.3:~/tron2-navigation-workspace/tron2-navigation-ros2/FAST_LIO/PCD/van_phong_t1.* .
+</pre>
+<p>Mở file <code>.pcd</code> bằng <b>CloudCompare</b> (miễn phí, có bản Windows: <code>cloudcompare.org</code>). Kiểm tra theo bảng sau:</p>
+<table>
+  <tr><th style="width:35%">Bản đồ tốt</th><th>Bản đồ hỏng: thường do</th></tr>
+  <tr><td>Tường mỏng, chỉ một lớp</td><td>Tường bị <b>nhân đôi</b> hoặc lệch góc: xoay quá nhanh, hoặc đi qua hành lang trống</td></tr>
+  <tr><td>Sàn phẳng, nằm ngang</td><td>Sàn <b>nghiêng</b>: robot không đứng yên lúc bắt đầu quét (mục 4.3)</td></tr>
+  <tr><td>Điểm đầu và điểm cuối trùng nhau</td><td>Cuối hành trình lệch so với đầu: sai số cộng dồn. Đi chậm hơn, chia bản đồ nhỏ hơn</td></tr>
+  <tr><td>Ít vệt lạ</td><td>Vệt dài lơ lửng: người đi qua lúc quét</td></tr>
+</table>
+<p>Bản đồ hỏng thì quét lại với tên mới. Không ghép các file của hai lần quét khác nhau.</p>
+
+<!-- ===================================================== -->
+<h2>6. THỬ ĐỊNH VỊ TRÊN BẢN ĐỒ (ROBOT VẪN ĐI BẰNG TAY CẦM)</h2>
+<p>Bước này cho biết robot có tự nhận ra mình đang đứng ở đâu trên bản đồ hay không. Robot <b>không tự đi</b>. Tắt <code>camera-mros.service</code> như mục 4.2, rồi mở 2 cửa sổ SSH:</p>
+<pre>
+# Cửa sổ 1: driver LiDAR
+cd ~/tron2-navigation-workspace/tron2-navigation-ros2
+source /opt/ros/humble/setup.bash
+source build/native_fast_lio/install/setup.bash
+export ROS_DOMAIN_ID=26
+ros2 run rslidar_sdk rslidar_sdk_node --ros-args -p config_path:=$PWD/RSLIDAR_SDK_ROS2/config/config.yaml
+
+# Cửa sổ 2: định vị trong bản đồ đã lưu
+cd ~/tron2-navigation-workspace/tron2-navigation-ros2
+source /opt/ros/humble/setup.bash
+source build/native_fast_lio/install/setup.bash
+export ROS_DOMAIN_ID=26
+ros2 launch fast_lio_localization localization.launch.py \
+     map:=$PWD/FAST_LIO/PCD/van_phong_t1.pcd rviz:=false
+</pre>
+<p>Đặt robot đúng chỗ đã xuất phát lúc quét, cùng hướng. Ở cửa sổ thứ 3, báo vị trí ban đầu (x y z yaw pitch roll, đơn vị mét và radian), rồi xem vị trí robot:</p>
+<pre>
+ros2 run fast_lio_localization publish_initial_pose 0 0 0 0 0 0
+ros2 topic echo /pose_stamped
+</pre>
+<ul>
+  <li>Phần mềm định vị lại khoảng 2 giây một lần (0,5 Hz). Trước khi khớp được lần đầu, <code>/pose_stamped</code> chưa có dữ liệu. Đó là bình thường.</li>
+  <li>Điều khiển robot đi vài mét. Tọa độ <code>x, y</code> phải thay đổi đúng với quãng đường đi.</li>
+  <li><b>Hướng (yaw) có thể lệch một góc cố định.</b> Lý do là <code>base_yaw_offset_deg=60</code> được đặt cho cách lắp LiDAR trên bản bánh-chân. Nếu LiDAR trên bản hai chân lắp xoay khác, cần đo góc lệch rồi chạy lại với tham số <code>base_yaw_offset_deg:=&lt;góc&gt;</code>. Vị trí x, y vẫn đúng.</li>
+</ul>
+<p>Thử xong: <code>Ctrl+C</code> ở cả hai cửa sổ, rồi <code>sudo systemctl start camera-mros.service</code>.</p>
+
+<!-- ===================================================== -->
+<h2>7. ĐỂ ROBOT HAI CHÂN TỰ ĐI THEO BẢN ĐỒ</h2>
+<p>Với bản bánh-chân, LimX dùng các lệnh: <code>./navi.sh nav</code> (khởi động ở trạng thái tạm dừng), đặt vị trí và đích trong RViz, rồi <code>./navi.sh go</code> (gõ <code>GO</code> để xác nhận). Với <b>bản hai chân</b>, chưa làm được vì:</p>
+<table>
+  <tr><th style="width:38%">Vướng ở đâu</th><th>Chi tiết</th></tr>
+  <tr><td>Kiểm tra SN</td><td><code>navi.sh</code> và <code>limx_websocket_cmd_bridge.py</code> chỉ nhận <code>WF_…</code></td></tr>
+  <tr><td>Hướng lắp LiDAR</td><td><code>BASE_YAW_OFFSET_DEG=60.0</code> được ghi cứng trong <code>navi.sh nav</code></td></tr>
+  <tr><td>Thông số chuyển động</td><td>Tốc độ 0,6–0,8 m/s, xoay 0,2 rad/s, tránh vật cản và leo cầu thang đều chỉnh cho bánh</td></tr>
+</table>
+<p><b>Cần hỏi LimX</b> (<code>opensource@limxdynamics.com</code>, hoặc kênh hỗ trợ khi mua robot):</p>
+<ol>
+  <li>Robot hai chân của mình có Perception Kit (LiDAR RSFAIRY) không, và LiDAR lắp theo hướng nào?</li>
+  <li><code>tron2-navigation-ros2</code> có bản hoặc kế hoạch hỗ trợ dòng <code>SF_</code> (hai chân) không?</li>
+  <li>Dịch vụ <code>camera-mros.service</code> có sẵn chức năng điều hướng (tiến trình <code>navigation_node</code>) không, và dùng thế nào?</li>
+</ol>
+
+<!-- ===================================================== -->
+<h2>8. NẾU ROBOT KHÔNG CÓ LIDAR</h2>
+<table>
+  <tr><th style="width:25%">Cách</th><th>Ưu</th><th>Nhược</th></tr>
+  <tr><td><b>Mua Perception Kit</b> của LimX</td><td>Dùng được ngay hướng dẫn này</td><td>Tốn chi phí, phải hỏi LimX về việc lắp cho bản hai chân</td></tr>
+  <tr><td>Gắn <b>Livox MID-360</b>, làm theo repo <code>tron1-ss</code> của LimX (viết cho TRON 1)</td><td>Có sửa vòng lặp, có sẵn phần đi tới đích (<code>move_base</code>) qua <code>request_twist</code></td><td>Viết cho ROS 1 Noetic / Ubuntu 20.04, khác máy Orin (Humble). Phần tạo bản đồ có giấy phép <b>CC BY-NC-SA, không dùng thương mại</b></td></tr>
+  <tr><td>Camera D435i có sẵn ở eo + <b>RTAB-Map</b></td><td>Không cần mua thêm</td><td>Góc nhìn hẹp, tầm gần (3–4 m), bước chân làm rung. Chỉ hợp để thử trong phòng nhỏ</td></tr>
+</table>
+
+<!-- ===================================================== -->
+<h2>9. LỖI THƯỜNG GẶP</h2>
+<table>
+  <tr><th style="width:42%">Thông báo</th><th>Cách xử lý</th></tr>
+  <tr><td><code>检测到 LimX camera-mros.service 的旧 MROS/雷达进程</code></td><td>Dịch vụ LimX đang chạy driver LiDAR. Làm mục 4.2</td></tr>
+  <tr><td><code>An rslidar_sdk_node is already running</code></td><td>Còn một driver LiDAR khác đang chạy. <code>./navi.sh stop</code>, kiểm tra <code>pgrep -af rslidar</code></td></tr>
+  <tr><td><code>地图或双图清单已存在，拒绝覆盖</code></td><td>Tên bản đồ đã có. Đặt tên khác</td></tr>
+  <tr><td><code>没有当前建图名称；请先运行 ./navi.sh map</code></td><td>Chưa chạy <code>map</code> mà đã chạy <code>save</code></td></tr>
+  <tr><td><code>地图保存服务没有返回 success=true</code></td><td>Lưu thất bại, việc quét vẫn chạy. Xem lỗi ở cửa sổ 1 rồi thử lại</td></tr>
+  <tr><td><code>FAST-LIO setup not found</code> / <code>SCAN setup not found</code></td><td>Chưa build xong. Chạy lại <code>./install.sh full-nx --jobs 4</code></td></tr>
+  <tr><td>Cửa sổ quét chạy nhưng không có điểm (RViz trống)</td><td>LiDAR không gửi dữ liệu: kiểm tra nguồn, dây, cổng UDP 6699 (mục 2)</td></tr>
+  <tr><td><code>没有检测到可用的 CUDA 设备</code> khi chạy <code>pct</code></td><td>Không thấy GPU. Kiểm tra JetPack/CUDA. Nếu không cần cho robot tự đi thì bỏ qua bước <code>pct</code></td></tr>
+  <tr><td>Bản đồ nghiêng, nhân đôi, lệch</td><td>Xem bảng mục 5</td></tr>
+</table>
+
+<!-- ===================================================== -->
+<h2>10. NHẬT KÝ THỬ NGHIỆM</h2>
+<table>
+  <tr><th style="width:18%">Ngày</th><th style="width:22%">Tên bản đồ</th><th>Khu vực, quãng đường, kết quả, ghi chú</th></tr>
+  <tr><td>&nbsp;</td><td></td><td></td></tr>
+  <tr><td>&nbsp;</td><td></td><td></td></tr>
+</table>
+
+<!-- ===================================================== -->
+<h2>11. TÀI LIỆU GỐC</h2>
+<ul>
+  <li>Bộ điều hướng: <code>https://github.com/limxdynamics/tron2-navigation-ros2</code> (README, <code>docs/HARDWARE_COMPATIBILITY.md</code>, <code>navi.sh</code>)</li>
+  <li>FAST-LIO (quét và định vị): <code>https://github.com/limxdynamics/tron2-navigation-fastlio-gpl</code></li>
+  <li>PCT (lập đường qua cầu thang, nhiều tầng): <code>https://github.com/limxdynamics/tron2-navigation-pct-gpl</code></li>
+  <li>TRON 1 SLAM (Livox MID-360, ROS 1): <code>https://github.com/limxdynamics/tron1-ss</code></li>
+  <li>SDK TRON 2: <code>tron2/TRON_2_SDK_Development_Guide.md</code> (IP các máy ở mục 1.3 và 4.6, lệnh đi <code>request_twist</code> ở mục 3.8.3)</li>
+</ul>
+
+</body>
+</html>
